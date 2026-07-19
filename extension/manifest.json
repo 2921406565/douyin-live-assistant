@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "抖音直播助手",
+  "version": "3.0.0",
+  "description": "抖音网页版增强助手，支持布局屏蔽、消息过滤、快捷键、资源下载等",
+  "permissions": ["storage", "downloads", "webRequest"],
+  "host_permissions": ["*://*.douyin.com/*", "*://*.iesdouyin.com/*", "<all_urls>"],
+  "content_scripts": [{
+    "matches": ["*://*.douyin.com/*", "*://*.iesdouyin.com/*"],
+    "js": ["content.js"],
+    "run_at": "document_start"
+  }, {
+    "matches": ["<all_urls>"],
+    "js": ["resource-sniffer.js"],
+    "run_at": "document_start",
+    "all_frames": true
+  }],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "抖音直播助手"
+  }
+}

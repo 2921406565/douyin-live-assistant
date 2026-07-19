@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>抖音直播助手</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<div class="header">
+  <h2>抖音直播助手</h2>
+  <button class="close-btn" id="closeBtn" title="关闭">×</button>
+</div>
+
+<div class="tab-bar">
+  <button class="tab-btn active" data-tab="layout">布局屏蔽</button>
+  <button class="tab-btn" data-tab="filter">消息过滤</button>
+  <button class="tab-btn" data-tab="features">功能</button>
+  <button class="tab-btn" data-tab="shortcuts">快捷键</button>
+  <button class="tab-btn" data-tab="video">视频浏览</button>
+  <button class="tab-btn" data-tab="page">页面屏蔽</button>
+  <button class="tab-btn" data-tab="download">资源下载</button>
+</div>
+
+<div class="content">
+  <!-- 布局屏蔽 -->
+  <div class="tab-panel active" id="panel-layout">
+    <div class="setting-group">
+      <div class="setting-group-title">聊天室屏蔽</div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_message_broadcast"><span class="checkmark"></span>广播消息</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_bottom_area"><span class="checkmark"></span>底部区域</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_vip_seats"><span class="checkmark"></span>贵宾席</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_user_level_icon"><span class="checkmark"></span>用户等级图标</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_user_vip_icon"><span class="checkmark"></span>会员图标</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_user_fans_icon"><span class="checkmark"></span>粉丝图标</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_chatroom"><span class="checkmark"></span>聊天室(全部隐藏)</label></div>
+    </div>
+    <div class="setting-group">
+      <div class="setting-group-title">视频区屏蔽</div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_gift_effects"><span class="checkmark"></span>礼物特效</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_yellow_car"><span class="checkmark"></span>购物车</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_exhibition_tooltip"><span class="checkmark"></span>展示提示</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_danmaku"><span class="checkmark"></span>弹幕</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_gifts_container"><span class="checkmark"></span>礼物面板</label></div>
+    </div>
+  </div>
+
+  <!-- 消息过滤 -->
+  <div class="tab-panel" id="panel-filter">
+    <div class="setting-group">
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="filter_enable"><span class="checkmark"></span>启用过滤器</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="filter_block_gift_msg"><span class="checkmark"></span>屏蔽礼物消息</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="filter_block_lucky_bag"><span class="checkmark"></span>屏蔽福袋消息</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="filter_block_emoji"><span class="checkmark"></span>屏蔽表情</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="filter_block_room_message"><span class="checkmark"></span>屏蔽房间消息</label></div>
+    </div>
+    <div class="setting-group">
+      <div class="setting-group-title">自定义过滤规则</div>
+      <textarea class="setting-textarea" data-key="filter_custom_rules" placeholder="每行一个正则表达式，例如：&#10;欢迎.*进入直播间&#10;关注了主播"></textarea>
+      <div class="hint">每行一个正则表达式，匹配的消息将被过滤</div>
+    </div>
+  </div>
+
+  <!-- 功能 -->
+  <div class="tab-panel" id="panel-features">
+    <div class="setting-group">
+      <div class="setting-group-title">清晰度</div>
+      <div class="setting-row">
+        <span>默认清晰度</span>
+        <select class="setting-select" data-key="clarity">
+          <option value="">保持默认</option>
+          <option value="bluray">蓝光</option>
+          <option value="super">超清</option>
+          <option value="high">高清</option>
+          <option value="standard">标清</option>
+          <option value="auto">自动</option>
+        </select>
+      </div>
+    </div>
+    <div class="setting-group">
+      <div class="setting-group-title">福袋</div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="enable_lucky_bag"><span class="checkmark"></span>自动抢福袋</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="lucky_bag_notify"><span class="checkmark"></span>福袋通知</label></div>
+    </div>
+  </div>
+
+  <!-- 快捷键 -->
+  <div class="tab-panel" id="panel-shortcuts">
+    <div class="setting-group">
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="shortcut_enable"><span class="checkmark"></span>快捷键总开关</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="shortcut_video_enable"><span class="checkmark"></span>视频页快捷键</label></div>
+    </div>
+    <div class="setting-group">
+      <div class="setting-group-title">视频页快捷键</div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="sk_like"><span class="checkmark"></span>L - 点赞</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="sk_comment"><span class="checkmark"></span>C - 评论</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="sk_collect"><span class="checkmark"></span>S - 收藏</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="sk_copy_link"><span class="checkmark"></span>V - 复制链接</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="sk_clear_screen"><span class="checkmark"></span>J - 清屏</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="sk_continuous_play"><span class="checkmark"></span>K - 连播</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="sk_video_info"><span class="checkmark"></span>I - 视频信息</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="sk_not_interested"><span class="checkmark"></span>R - 不感兴趣</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="sk_follow"><span class="checkmark"></span>G - 关注</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="sk_page_up_down"><span class="checkmark"></span>↑↓ - 上下翻页</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="sk_fast_forward_back"><span class="checkmark"></span>←→ - 快进/快退 5s</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="sk_pause"><span class="checkmark"></span>空格 - 暂停/播放</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="sk_fullscreen_page"><span class="checkmark"></span>Y - 网页全屏</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="sk_fullscreen"><span class="checkmark"></span>F - 全屏</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="sk_search"><span class="checkmark"></span>Shift+/ - 搜索</label></div>
+    </div>
+  </div>
+
+  <!-- 视频浏览 -->
+  <div class="tab-panel" id="panel-video">
+    <div class="setting-group">
+      <div class="setting-group-title">视频过滤</div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="video_filter_enable"><span class="checkmark"></span>启用视频过滤</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="video_filter_block_ads"><span class="checkmark"></span>屏蔽广告</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="video_filter_block_follow"><span class="checkmark"></span>屏蔽关注</label></div>
+      <textarea class="setting-textarea" data-key="video_filter_rules" placeholder="每行一个正则表达式"></textarea>
+    </div>
+    <div class="setting-group">
+      <div class="setting-group-title">播放设置</div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="video_fullscreen_enable"><span class="checkmark"></span>全屏模式</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="video_fullscreen_dblclick"><span class="checkmark"></span>双击全屏</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="video_fullscreen_hover_ctrl"><span class="checkmark"></span>悬停控件</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="video_disable_autoplay"><span class="checkmark"></span>禁止自动播放</label></div>
+      <div class="setting-row">
+        <span>播放倍速</span>
+        <select class="setting-select" data-key="video_speed">
+          <option value="0.5">0.5x</option>
+          <option value="0.75">0.75x</option>
+          <option value="1">1x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2x</option>
+        </select>
+      </div>
+    </div>
+    <div class="setting-group">
+      <div class="setting-group-title">其他</div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="comment_time_jump"><span class="checkmark"></span>评论区时间跳转</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="mobile_mode_enable"><span class="checkmark"></span>手机模式</label></div>
+      <div class="setting-row">
+        <span>视频区背景色</span>
+        <input type="color" class="setting-color" data-key="video_bg_color" value="#000000">
+      </div>
+      <div class="setting-row">
+        <span>评论区背景色</span>
+        <input type="color" class="setting-color" data-key="comment_bg_color" value="#000000">
+      </div>
+    </div>
+  </div>
+
+  <!-- 页面屏蔽 -->
+  <div class="tab-panel" id="panel-page">
+    <div class="setting-group">
+      <div class="setting-group-title">弹窗 &amp; 搜索</div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_login_popup"><span class="checkmark"></span>登录弹窗</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_search_enable"><span class="checkmark"></span>搜索框屏蔽</label></div>
+    </div>
+    <div class="setting-group">
+      <div class="setting-group-title">左侧导航栏</div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_left_home"><span class="checkmark"></span>精选</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_left_recommend"><span class="checkmark"></span>推荐</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_left_follow"><span class="checkmark"></span>关注</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_left_friend"><span class="checkmark"></span>朋友</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_left_my"><span class="checkmark"></span>我的</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_left_live"><span class="checkmark"></span>直播</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_left_vs"><span class="checkmark"></span>放映厅</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_left_series"><span class="checkmark"></span>短剧</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_left_microgame"><span class="checkmark"></span>小游戏</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_left_ai_search"><span class="checkmark"></span>AI搜索</label></div>
+    </div>
+    <div class="setting-group">
+      <div class="setting-group-title">顶部导航栏</div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_top_client"><span class="checkmark"></span>客户端</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_top_diamond"><span class="checkmark"></span>钻石</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_top_quick"><span class="checkmark"></span>快捷访问</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_top_notify"><span class="checkmark"></span>通知</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_top_msg"><span class="checkmark"></span>私信</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_top_submit"><span class="checkmark"></span>投稿</label></div>
+      <div class="setting-row"><label class="custom-checkbox"><input type="checkbox" data-key="block_top_wallpaper"><span class="checkmark"></span>壁纸</label></div>
+    </div>
+  </div>
+
+  <!-- 资源下载 -->
+  <div class="tab-panel" id="panel-download">
+    <div class="resource-toolbar">
+      <select class="setting-select" id="resourceTypeFilter">
+        <option value="all">全部</option>
+        <option value="image">图片</option>
+        <option value="video">视频</option>
+        <option value="audio">音频</option>
+        <option value="document">文档</option>
+      </select>
+      <label class="custom-checkbox">
+        <input type="checkbox" id="currentPageOnly"><span class="checkmark"></span>
+        <span style="font-size:12px;">仅当前页面</span>
+      </label>
+      <button class="toolbar-btn" id="clearResourcesBtn" style="margin-left:auto;">清空</button>
+    </div>
+    <div class="resource-list" id="resourceList">
+      <div class="resource-empty">点击"资源下载"标签页加载资源列表...</div>
+    </div>
+    <div class="resource-bottom">
+      <span class="resource-count" id="resourceCount">共 0 个资源</span>
+      <button class="toolbar-btn primary" id="batchDownloadBtn" disabled>批量下载</button>
+    </div>
+  </div>
+</div>
+
+<div class="toolbar">
+  <div class="toolbar-left">
+    <button class="toolbar-btn" id="allOnBtn">全开</button>
+    <button class="toolbar-btn" id="allOffBtn">全关</button>
+  </div>
+  <div class="toolbar-right">
+    <button class="toolbar-btn" id="resetBtn">重置</button>
+    <button class="toolbar-btn" id="refreshBtn">刷新</button>
+  </div>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+{
+  "name": "douyin-live-assistant",
+  "version": "3.0.0",
+  "description": "抖音直播助手桌面版 - 直播净化 + 自动抢福袋 + 清晰度设置 + 消息过滤",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win",
+    "build:portable": "electron-builder --win portable"
+  },
+  "author": "基于原Tampermonkey脚本改造",
+  "license": "GPL-3.0-only",
+  "build": {
+    "appId": "com.douyin.live-assistant",
+    "productName": "抖音直播助手",
+    "directories": {
+      "output": "output"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "抖音直播助手"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^26.15.3"
+  },
+  "dependencies": {
+    "hls.js": "^1.6.16"
+  }
+}

@@ -1,0 +1,10 @@
+node_modules/
+output/
+*.backup
+*.backup-*
+mse_diag_*.json
+.DS_Store
+Thumbs.db
+*.lnk
+dist/
+.vscode/
