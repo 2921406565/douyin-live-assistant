@@ -1,4 +1,4 @@
-// douyin-live-assistant - main.js v4.0.0
+// douyin-live-assistant - main.js v3.0.1
 // 第四阶段：模块化重构，统一配置管理，完整菜单同步
 const { app, BrowserWindow, Menu, ipcMain, dialog, clipboard, protocol, net } = require('electron');
 
@@ -548,7 +548,7 @@ function buildMenu() {
           dialog.showMessageBox(mainWindow, {
             type: 'info',
             title: '关于',
-            message: '抖音直播助手 v3.0.0',
+            message: '抖音直播助手 v3.0.1',
             detail: '基于 Electron 的抖音全站浏览增强工具\n菜单栏统一设置入口',
           });
         }},

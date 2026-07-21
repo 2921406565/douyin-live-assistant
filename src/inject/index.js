@@ -1,4 +1,4 @@
-// douyin-live-assistant - 注入入口 (v4.0.0)
+// douyin-live-assistant - 注入入口 (v3.0.1)
 // 按顺序注入所有模块，串联初始化
 // 注意：此文件由 main.js 在注入共享模块和 polyfills 之后注入
 // 捆绑脚本 (tampermonkey-bundle.js) 在此文件之后注入

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "抖音直播助手",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "抖音网页版增强助手，支持布局屏蔽、消息过滤、快捷键、资源下载等",
   "permissions": ["storage", "downloads", "webRequest"],
   "host_permissions": ["*://*.douyin.com/*", "*://*.iesdouyin.com/*", "<all_urls>"],

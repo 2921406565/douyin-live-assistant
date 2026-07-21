@@ -1,4 +1,4 @@
-// douyin-live-assistant - preload.js v4.0.0
+// douyin-live-assistant - preload.js v3.0.1
 // 第四阶段：模块化重构 + 资源嗅探 API
 const { contextBridge, ipcRenderer } = require('electron');
 
