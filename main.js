@@ -1,5 +1,5 @@
-// douyin-live-assistant - main.js v3.0.0
-// 第三阶段：全部功能设置整合到顶部菜单栏，统一设置入口
+// douyin-live-assistant - main.js v4.0.0
+// 第四阶段：模块化重构，统一配置管理，完整菜单同步
 const { app, BrowserWindow, Menu, ipcMain, dialog, clipboard, protocol, net } = require('electron');
 
 // 关闭 Chromium 自动播放策略限制，允许非静音视频自动播放
@@ -34,12 +34,76 @@ let miniWindow = null;
 // ============================================================
 // Settings Cache — 主进程维护所有菜单 checkbox 状态
 // ============================================================
-// Settings Cache — 维护快捷键状态 + 抢福袋开关
+// Settings Cache — 维护所有菜单 checkbox 状态（完整 70+ 键）
 let settingsCache = {
-  shortcut_enable: false,
-  shortcut_video_enable: false,
-  shortcut_live_enable: false,
+  enable_all: true,
+  block_message_broadcast: true,
+  block_bottom_area: true,
+  block_vip_seats: false,
+  block_user_level_icon: false,
+  block_user_vip_icon: false,
+  block_user_fans_icon: false,
+  block_chatroom: false,
+  block_gift_effects: true,
+  block_yellow_car: true,
+  block_exhibition_tooltip: true,
+  block_danmaku: true,
+  block_gifts_container: true,
   enable_lucky_bag: true,
+  lucky_bag_notify: false,
+  filter_enable: true,
+  filter_block_gift_msg: false,
+  filter_block_lucky_bag: false,
+  filter_block_emoji: false,
+  filter_block_room_message: true,
+  shortcut_enable: true,
+  shortcut_video_enable: true,
+  shortcut_live_enable: true,
+  video_filter_enable: false,
+  video_filter_block_ads: true,
+  video_filter_block_live: false,
+  video_filter_block_follow: true,
+  video_fullscreen_enable: true,
+  video_fullscreen_dblclick: true,
+  video_fullscreen_hover_ctrl: true,
+  video_disable_autoplay: false,
+  mobile_mode_enable: false,
+  comment_time_jump: false,
+  block_search_enable: false,
+  block_login_popup: true,
+  block_left_home: false,
+  block_left_recommend: false,
+  block_left_follow: false,
+  block_left_friend: false,
+  block_left_my: false,
+  block_left_live: false,
+  block_left_vs: false,
+  block_left_series: false,
+  block_left_microgame: false,
+  block_left_ai_search: false,
+  block_top_client: true,
+  block_top_diamond: true,
+  block_top_quick: false,
+  block_top_notify: false,
+  block_top_msg: false,
+  block_top_submit: false,
+  block_top_wallpaper: false,
+  sk_like: true,
+  sk_comment: true,
+  sk_collect: true,
+  sk_copy_link: true,
+  sk_clear_screen: true,
+  sk_continuous_play: true,
+  sk_video_info: true,
+  sk_not_interested: true,
+  sk_enter_profile: true,
+  sk_follow: true,
+  sk_search: true,
+  sk_page_up_down: true,
+  sk_fast_forward_back: true,
+  sk_pause: true,
+  sk_fullscreen_page: true,
+  sk_fullscreen: true,
 };
 
 // ============================================================
@@ -116,14 +180,20 @@ ipcMain.on('live-shortcut', (event, action) => {
 // ============================================================
 // IPC: 配置导入导出
 // ============================================================
-ipcMain.handle('export-config', async () => {
+ipcMain.handle('export-config', async (event, settings) => {
   const result = await dialog.showSaveDialog(mainWindow, {
     title: '导出配置',
     defaultPath: `douyin-assistant-config-${new Date().toISOString().slice(0, 10)}.json`,
     filters: [{ name: 'JSON 文件', extensions: ['json'] }],
   });
-  if (result.canceled || !result.filePath) return null;
-  return result.filePath;
+  if (result.canceled || !result.filePath) return { canceled: true };
+  try {
+    const content = JSON.stringify(settings, null, 2);
+    fs.writeFileSync(result.filePath, content, 'utf-8');
+    return { success: true, filePath: result.filePath };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
 });
 
 ipcMain.handle('import-config-file', async () => {
@@ -456,30 +526,18 @@ function buildMenu() {
         makeAction('导入配置', 'import_config'),
       ],
     },
-    // ========== 快捷键 ==========
-    {
-      label: '快捷键',
-      submenu: [
-        makeCheckbox('启用快捷键', 'shortcut_enable'),
-        makeCheckbox('视频快捷键', 'shortcut_video_enable'),
-        makeCheckbox('直播快捷键', 'shortcut_live_enable'),
-        { type: 'separator' },
-        {
-          label: '资源下载面板',
-          accelerator: 'CmdOrCtrl+D',
-          click: () => {
-            if (mainWindow) {
-              mainWindow.webContents.send('menu-action', { key: 'open_resource_panel' });
-            }
-          }
-        },
-      ],
-    },
     // ========== 直播功能 ==========
     {
       label: '直播功能',
       submenu: [
         makeCheckbox('自动抢福袋', 'enable_lucky_bag'),
+        makeCheckbox('福袋通知', 'lucky_bag_notify'),
+        { type: 'separator' },
+        makeCheckbox('消息过滤', 'filter_enable'),
+        makeCheckbox('屏蔽礼物消息', 'filter_block_gift_msg'),
+        makeCheckbox('屏蔽福袋消息', 'filter_block_lucky_bag'),
+        makeCheckbox('屏蔽表情消息', 'filter_block_emoji'),
+        makeCheckbox('屏蔽系统消息', 'filter_block_room_message'),
       ],
     },
     // ========== 帮助 ==========
@@ -620,6 +678,19 @@ function injectMainScript() {
   const contentJsPath = path.join(extDir, 'content', 'content.js');
   const contentCssPath = path.join(extDir, 'content', 'content.css');
   const injectPath = path.join(__dirname, 'inject.js');
+
+  // 读取所有文件
+  var cssContent = '', contentJs = '', injectCode = '';
+  try { cssContent = fs.readFileSync(contentCssPath, 'utf-8'); } catch(err) { console.error('读取 content.css 失败:', err.message); }
+  try { contentJs = fs.readFileSync(contentJsPath, 'utf-8'); } catch(err) { console.error('读取 content.js 失败:', err.message); }
+  try { injectCode = fs.readFileSync(injectPath, 'utf-8'); } catch(err) { console.error('读取 inject.js 失败:', err.message); }
+
+  if (!injectCode) {
+    console.error('[Main] inject.js 为空，终止注入');
+    return;
+  }
+
+  console.log('[Main] 注入脚本总大小:', injectCode.length, 'bytes');
 
   // 1. 先注入 chrome API shim（必须在 content.js 之前）
   const chromeShim = `
@@ -846,15 +917,9 @@ console.log('[AIX-Shim] Chrome API shim installed');
 `;
 
   // 读取所有文件
-  var cssContent = '', contentJs = '', injectCode = '';
+  var cssContent = '', contentJs = '';
   try { cssContent = fs.readFileSync(contentCssPath, 'utf-8'); } catch(err) { console.error('读取 content.css 失败:', err.message); }
   try { contentJs = fs.readFileSync(contentJsPath, 'utf-8'); } catch(err) { console.error('读取 content.js 失败:', err.message); }
-  try { injectCode = fs.readFileSync(injectPath, 'utf-8'); } catch(err) { console.error('读取 inject.js 失败:', err.message); }
-
-  if (!injectCode) {
-    console.error('[Main] inject.js 为空，终止注入');
-    return;
-  }
 
   // === 注入方式：分步独立注入，每步加诊断日志 ===
 
@@ -874,14 +939,14 @@ console.log('[AIX-Shim] Chrome API shim installed');
     console.error('[Main] 读取 hls.js 失败:', err.message);
   }
 
-  // 第一步：注入 inject.js
-  console.log('[Main] 开始注入 inject.js, 大小:', injectCode.length, 'bytes');
+  // 第一步：注入模块化脚本 (共享模块 + polyfills + 功能模块 + 捆绑脚本)
+  console.log('[Main] 开始注入模块化脚本, 总大小:', injectCode.length, 'bytes');
   mainWindow.webContents.executeJavaScript(injectCode)
     .then(() => {
-      console.log('[Main] inject.js 注入成功');
-      mainWindow.webContents.executeJavaScript('console.log("[DIAG] After inject.js")');
+      console.log('[Main] 模块化脚本注入成功');
+      mainWindow.webContents.executeJavaScript('console.log("[DIAG] After modular inject")');
     })
-    .catch(err => console.error('[Main] inject.js 注入失败:', err));
+    .catch(err => console.error('[Main] 模块化脚本注入失败:', err));
 
   // 第二步：注入 AIX shim + content.js + bridge（在 inject.js 之后异步追加）
   if (contentJs) {
@@ -915,6 +980,33 @@ console.log('[AIX-Bridge] Download bridge installed');
       .catch(err => console.error('[Main] AIX 注入失败:', err));
   }
 }
+
+// ============================================================
+// IPC: 资源嗅探（从页面获取资源列表）
+// ============================================================
+ipcMain.handle('get-sniffed-resources', async (event, filter) => {
+  if (!mainWindow) return [];
+  try {
+    var filterJs = filter ? JSON.stringify(filter) : 'null';
+    return await mainWindow.webContents.executeJavaScript(
+      '(function() { return window.__dylive_getSniffedResources(' + filterJs + ') || []; })()'
+    );
+  } catch(err) {
+    console.error('[Main] get-sniffed-resources 失败:', err.message);
+    return [];
+  }
+});
+
+ipcMain.handle('clear-sniffed-resources', async () => {
+  if (!mainWindow) return;
+  try {
+    await mainWindow.webContents.executeJavaScript(
+      '(function() { window.__dylive_clearSniffedResources && window.__dylive_clearSniffedResources(); })()'
+    );
+  } catch(err) {
+    console.error('[Main] clear-sniffed-resources 失败:', err.message);
+  }
+});
 
 // ============================================================
 // 应用生命周期

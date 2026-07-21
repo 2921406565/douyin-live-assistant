@@ -1,0 +1,67 @@
+/* ============================================================
+ *  douyin-live-assistant - Clean Mode CSS
+ *  直播净化 CSS 规则 — 可编辑的独立源文件
+ *  构建时由 build.js 内联为 JS 字符串注入 CssBlocks 对象
+ *  每个规则块以 /* block_<name> */ 注释分隔
+ * ============================================================ */
+
+/* message_broadcast */
+#chatroom .webcast-chatroom___bottom-message,
+#chatroom>div>div>pace-island:has(div[style*="new_grade_enter"]),
+#chatroom>div>div>div:has(div[style*="new_grade_enter"]){display:none!important}
+
+/* bottom_area */
+.webcast-chatroom___list{clip-path:none!important}
+
+/* vip_seats */
+#chatroom>div>div:has(#audiencePanelScrollId),
+#chatroom>div>div:has([data-e2e="live-room-audience"]),
+#chatroom>pace-island>div>div:has([data-e2e="live-room-audience"]){display:none!important}
+
+/* user_level_icon */
+#chatroom .webcast-chatroom___item img[src*="level"],
+#chatroom .webcast-chatroom___item img[src*="aweme_grade_buff"],
+#chatroom .webcast-chatroom___item img[src*="league"]{display:none!important}
+
+/* user_vip_icon */
+#chatroom .webcast-chatroom___item img[src*="subscribe"],
+#chatroom .webcast-chatroom___item div[style*="vip"]{display:none!important}
+
+/* user_fans_icon */
+#chatroom .webcast-chatroom___item span:has(>div[style*="fansclub"]),
+#chatroom .webcast-chatroom___item div[style*="fansclub"]{display:none!important}
+
+/* chatroom_all */
+#chatroom,
+#douyin-live-app div[class*="room-chat"]{display:none!important}
+
+/* gift_effects */
+.webcast-chatroom___gift-message,
+.gift-effect-layer,
+[class*="giftEffect-canvas"],
+div[class*="gift-animation"],
+div[style*="gift"]:not(:has(video)),
+canvas:not(:has(+video)){display:none!important}
+
+/* yellow_car */
+[class*="shop-icon"],
+[class*="yellowDuck"],
+[data-e2e="feed-live-barrage-shop"],
+div[data-e2e*="shop"],
+div:has(>[data-e2e*="shop"]){display:none!important}
+
+/* exhibition_tooltip */
+[class*="exhibition-tip"],
+[class*="exhibitionTip"],
+div[style*="exhibition"]{display:none!important}
+
+/* danmaku */
+.webcast-chatroom___barrage,
+[class*="barrage"],
+div:has(>[class*="barrage"]){display:none!important}
+
+/* gifts_container */
+.gift-panel,
+.webcast-chatroom___gift-panel,
+[class*="gift-panel"],
+div:has(+.gift-panel){display:none!important}

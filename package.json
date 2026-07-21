@@ -1,12 +1,13 @@
 {
   "name": "douyin-live-assistant",
-  "version": "3.0.0",
-  "description": "抖音直播助手桌面版 - 直播净化 + 自动抢福袋 + 清晰度设置 + 消息过滤",
+  "version": "4.0.0",
+  "description": "抖音直播助手桌面版 - 直播净化 + 自动抢福袋 + 资源嗅探 + 消息过滤",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --win",
-    "build:portable": "electron-builder --win portable"
+    "build:modules": "node build.js",
+    "build": "node build.js && electron-builder --win",
+    "build:portable": "node build.js && electron-builder --win portable"
   },
   "author": "基于原Tampermonkey脚本改造",
   "license": "GPL-3.0-only",

@@ -1,22 +1,880 @@
-/**
- * 抖音直播助手 - 核心注入脚本 (v3.0.0 - Chrome Extension)
- * 基于原 inject.js 改造，使用 chrome.storage.local 替代 __DYLIVE_API__
- */
-(function () {
+// === defaults-layout.js ===
+// douyin-live-assistant - 布局屏蔽默认配置
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+window.__DYLIVE_SHARED__.LAYOUT_DEFAULTS = {
+  // ── 聊天室屏蔽 ──
+  block_message_broadcast: true,
+  block_bottom_area: true,
+  block_vip_seats: false,
+  block_user_level_icon: false,
+  block_user_vip_icon: false,
+  block_user_fans_icon: false,
+  block_chatroom: false,
+
+  // ── 视频区屏蔽 ──
+  block_gift_effects: true,
+  block_yellow_car: true,
+  block_exhibition_tooltip: true,
+  block_danmaku: true,
+  block_gifts_container: true,
+};
+
+// === defaults-filter.js ===
+// douyin-live-assistant - 消息过滤默认配置
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+window.__DYLIVE_SHARED__.FILTER_DEFAULTS = {
+  filter_enable: true,
+  filter_block_gift_msg: false,
+  filter_block_lucky_bag: false,
+  filter_block_emoji: false,
+  filter_block_room_message: true,
+  filter_custom_rules: "",
+};
+
+// === defaults-shortcut.js ===
+// douyin-live-assistant - 快捷键默认配置
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+window.__DYLIVE_SHARED__.SHORTCUT_DEFAULTS = {
+  shortcut_enable: true,
+  shortcut_video_enable: true,
+  shortcut_live_enable: true,
+
+  // ── 快捷键明细（视频页） ──
+  sk_like: true,
+  sk_comment: true,
+  sk_collect: true,
+  sk_copy_link: true,
+  sk_clear_screen: true,
+  sk_continuous_play: true,
+  sk_video_info: true,
+  sk_not_interested: true,
+  sk_enter_profile: true,
+  sk_follow: true,
+  sk_search: true,
+  sk_page_up_down: true,
+  sk_fast_forward_back: true,
+  sk_pause: true,
+  sk_fullscreen_page: true,
+  sk_fullscreen: true,
+};
+
+// === defaults-video.js ===
+// douyin-live-assistant - 视频浏览默认配置
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+window.__DYLIVE_SHARED__.VIDEO_DEFAULTS = {
+  video_filter_enable: false,
+  video_filter_rules: "",
+  video_filter_block_ads: true,
+  video_filter_block_live: false,
+  video_filter_block_follow: true,
+  video_fullscreen_enable: true,
+  video_fullscreen_dblclick: true,
+  video_fullscreen_hover_ctrl: true,
+  video_disable_autoplay: false,
+  video_speed: "1",
+  mobile_mode_enable: false,
+  comment_time_jump: false,
+  video_bg_color: "",
+  comment_bg_color: "",
+
+  // ── 页面屏蔽 ──
+  block_search_enable: false,
+  block_login_popup: true,
+  block_left_home: false,
+  block_left_recommend: false,
+  block_left_follow: false,
+  block_left_friend: false,
+  block_left_my: false,
+  block_left_live: false,
+  block_left_vs: false,
+  block_left_series: false,
+  block_left_microgame: false,
+  block_left_ai_search: false,
+  block_top_client: true,
+  block_top_diamond: true,
+  block_top_quick: false,
+  block_top_notify: false,
+  block_top_msg: false,
+  block_top_submit: false,
+  block_top_wallpaper: false,
+};
+
+// === defaults.js ===
+// douyin-live-assistant - 共享默认配置（聚合入口）
+// 单一 DEFAULTS 来源，Electron 和 Extension 共用
+// 配置按功能域拆分：defaults-layout / defaults-filter / defaults-shortcut / defaults-video
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+var S = window.__DYLIVE_SHARED__;
+
+// 聚合所有子模块默认值
+S.DEFAULTS = Object.assign(
+  {},
+  S.LAYOUT_DEFAULTS || {},
+  S.FILTER_DEFAULTS || {},
+  S.SHORTCUT_DEFAULTS || {},
+  S.VIDEO_DEFAULTS || {},
+  {
+    enable_all: true,
+    clarity: "",
+    enable_lucky_bag: true,
+    lucky_bag_notify: false,
+  }
+);
+// === config.js ===
+// douyin-live-assistant - 集中常量配置
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+window.__DYLIVE_SHARED__.CONFIG = {
+  // 视频 MIME 类型映射
+  VIDEO_MIME_MAP: {
+    mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
+    flv: 'video/x-flv', mkv: 'video/x-matroska'
+  },
+
+  // 视频扩展名正则
+  VIDEO_EXT_REGEX: /\.(mp4|webm|mov|flv|mkv)(\?|$)/,
+
+  // 退出直播间关键词
+  EXIT_KEYWORDS: ['退出直播间', '退出'],
+
+  // 直播页面判断
+  LIVE_PAGE_PATTERNS: {
+    hostnames: ['live.douyin.com'],
+    pathnames: ['/follow/live/', '/root/live/']
+  },
+
+  // 净字按钮 CSS 选择器列表
+  CLEAN_MODE_SELECTORS: [
+    '.left-navigator a[href="/"]',
+    '.left-navigator a[href*="recommend"]',
+    '.left-navigator a[href*="follow"]:not([href*="live"])',
+    '.left-navigator a[href*="friend"]',
+    '.left-navigator a[href*="user"]',
+    '.left-navigator a[href*="live"]',
+    '.left-navigator a[href*="vs"]',
+    '.left-navigator a[href*="series"]',
+    '.left-navigator a[href*="microgame"]',
+    '.left-navigator a[href*="ai"]',
+    '.left-navigator li:has(>a[href="/"])',
+    '.left-navigator li:has(>a[href*="recommend"])',
+    '.left-navigator li:has(>a[href*="follow"]:not([href*="live"]))',
+    '.left-navigator li:has(>a[href*="friend"])',
+    '.left-navigator li:has(>a[href*="user"])',
+    '.left-navigator li:has(>a[href*="live"])',
+    '.left-navigator li:has(>a[href*="vs"])',
+    '.left-navigator li:has(>a[href*="series"])',
+    '.left-navigator li:has(>a[href*="microgame"])',
+    '.left-navigator li:has(>a[href*="ai"])',
+    '#douyin-header span[title*="客户端"]',
+    '#douyin-header span[title*="钻石"]',
+    '#douyin-header span[title*="快捷"]',
+    '#douyin-header .notify-icon',
+    '#douyin-header .message-icon',
+    '#douyin-header span[title*="投稿"]',
+    '#douyin-header span[title*="壁纸"]',
+    '#douyin-header pace-island[id^="island"] > div[class]:not([data-click]):has(div[data-e2e="something-button"])',
+    '.search-bar,.search-container,#search-input,[class*="searchSuggest"],.searchSuggestContainer,.search-hotspot,#search-content-area .search-header',
+    '[class*="login-modal"],[class*="loginModal"],[class*="login-mask"],.login-mask,.login-modal-wrap',
+    '#douyin-right-container pace-island[id^="island"] > div[class]:has(div[data-e2e="something-button"])',
+  ],
+};
+// === css-blocks.js ===
+// douyin-live-assistant - CSS Block Definitions
+// Auto-generated from clean-mode.css by build.js
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+window.__DYLIVE_SHARED__.CssBlocks = {
+  message_broadcast: '#chatroom .webcast-chatroom___bottom-message,#chatroom>div>div>pace-island:has(div[style*="new_grade_enter"]),#chatroom>div>div>div:has(div[style*="new_grade_enter"]){display:none!important}',
+  bottom_area: '.webcast-chatroom___list{clip-path:none!important}',
+  vip_seats: '#chatroom>div>div:has(#audiencePanelScrollId),#chatroom>div>div:has([data-e2e="live-room-audience"]),#chatroom>pace-island>div>div:has([data-e2e="live-room-audience"]){display:none!important}',
+  user_level_icon: '#chatroom .webcast-chatroom___item img[src*="level"],#chatroom .webcast-chatroom___item img[src*="aweme_grade_buff"],#chatroom .webcast-chatroom___item img[src*="league"]{display:none!important}',
+  user_vip_icon: '#chatroom .webcast-chatroom___item img[src*="subscribe"],#chatroom .webcast-chatroom___item div[style*="vip"]{display:none!important}',
+  user_fans_icon: '#chatroom .webcast-chatroom___item span:has(>div[style*="fansclub"]),#chatroom .webcast-chatroom___item div[style*="fansclub"]{display:none!important}',
+  chatroom_all: '#chatroom,#douyin-live-app div[class*="room-chat"]{display:none!important}',
+  gift_effects: '.webcast-chatroom___gift-message,.gift-effect-layer,[class*="giftEffect-canvas"],div[class*="gift-animation"],div[style*="gift"]:not(:has(video)),canvas:not(:has(+video)){display:none!important}',
+  yellow_car: '[class*="shop-icon"],[class*="yellowDuck"],[data-e2e="feed-live-barrage-shop"],div[data-e2e*="shop"],div:has(>[data-e2e*="shop"]){display:none!important}',
+  exhibition_tooltip: '[class*="exhibition-tip"],[class*="exhibitionTip"],div[style*="exhibition"]{display:none!important}',
+  danmaku: '.webcast-chatroom___barrage,[class*="barrage"],div:has(>[class*="barrage"]){display:none!important}',
+  gifts_container: '.gift-panel,.webcast-chatroom___gift-panel,[class*="gift-panel"],div:has(+.gift-panel){display:none!important}',
+};
+
+window.__DYLIVE_SHARED__.CSS_BLOCK_MAP = {
+  block_message_broadcast: "message_broadcast",
+  block_bottom_area: "bottom_area",
+  block_vip_seats: "vip_seats",
+  block_user_level_icon: "user_level_icon",
+  block_user_vip_icon: "user_vip_icon",
+  block_user_fans_icon: "user_fans_icon",
+  block_chatroom: "chatroom_all",
+  block_gift_effects: "gift_effects",
+  block_yellow_car: "yellow_car",
+  block_exhibition_tooltip: "exhibition_tooltip",
+  block_danmaku: "danmaku",
+  block_gifts_container: "gifts_container",
+};
+
+// === resource-types.js ===
+// douyin-live-assistant - 资源类型映射
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+window.__DYLIVE_SHARED__.TYPE_MAP = {
+  jpg:'image',jpeg:'image',png:'image',gif:'image',webp:'image',svg:'image',bmp:'image',ico:'image',
+  mp4:'video',webm:'video',mov:'video',avi:'video',mkv:'video',flv:'video',wmv:'video',mpg:'video',mpeg:'video',ts:'video',m3u8:'video',
+  mp3:'audio',wav:'audio',ogg:'audio',flac:'audio',aac:'audio',wma:'audio',m4a:'audio',
+  pdf:'document',doc:'document',docx:'document',xls:'document',xlsx:'document',ppt:'document',pptx:'document',
+  zip:'document',rar:'document','7z':'document',txt:'document',csv:'document',json:'document',xml:'document'
+};
+
+window.__DYLIVE_SHARED__.MIME_MAP = {
+  'image/jpeg':'image','image/png':'image','image/gif':'image','image/webp':'image','image/svg+xml':'image','image/bmp':'image','image/x-icon':'image',
+  'video/mp4':'video','video/webm':'video','video/quicktime':'video','video/x-msvideo':'video','video/x-matroska':'video','video/x-flv':'video','video/x-ms-wmv':'video','video/mpeg':'video','video/MP2T':'video','video/mp2t':'video',
+  'application/vnd.apple.mpegurl':'video','application/x-mpegURL':'video','application/x-mpegurl':'video',
+  'audio/mpeg':'audio','audio/wav':'audio','audio/ogg':'audio','audio/flac':'audio','audio/aac':'audio','audio/x-ms-wma':'audio','audio/mp4':'audio','audio/x-m4a':'audio',
+  'application/pdf':'document','application/zip':'document','application/x-rar-compressed':'document','application/x-7z-compressed':'document',
+  'application/msword':'document','application/vnd.openxmlformats-officedocument.wordprocessingml.document':'document',
+  'application/vnd.ms-excel':'document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'document',
+  'application/vnd.ms-powerpoint':'document','application/vnd.openxmlformats-officedocument.presentationml.presentation':'document',
+  'text/csv':'document','application/json':'document','text/xml':'document','application/xml':'document'
+};
+
+window.__DYLIVE_SHARED__.URL_TYPE_PATTERNS = [
+  [/\/video\//i,'video'],[/\/play\//i,'video'],[/\/audio\//i,'audio'],
+  [/\.m4s(\?|$)/i,'video'],[/\.ts(\?|$)/i,'video'],[/\.mp4(\?|$)/i,'video'],
+  [/\.m3u8(\?|$)/i,'video'],[/\.flv(\?|$)/i,'video'],[/\.mov(\?|$)/i,'video'],
+  [/\.mp3(\?|$)/i,'audio'],[/\.wav(\?|$)/i,'audio'],[/\.aac(\?|$)/i,'audio'],[/\.m4a(\?|$)/i,'audio'],
+  [/douyinvod\.com/i,'video'],[/douyincdn/i,'video'],[/bytecdn/i,'video'],
+];
+// === utils.js ===
+// douyin-live-assistant - 共享工具函数
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+(function(S) {
   "use strict";
 
-  // ── 存储桥接层：chrome.storage.local ──
-  const StorageBridge = (function() {
-    let cache = {};
-    let ready = false;
-    const pendingTasks = [];
+  // ── 样式操作 ──
+  S.addStyle = function(id, css) {
+    var style = document.getElementById(id);
+    if (!style) {
+      style = document.createElement("style");
+      style.id = id;
+      (document.head || document.documentElement).appendChild(style);
+    }
+    style.textContent = css || "";
+    return style;
+  };
+
+  S.removeStyle = function(id) {
+    var style = document.getElementById(id);
+    if (style) style.remove();
+  };
+
+  // ── 工具函数 ──
+  S.debounce = function(fn, wait) {
+    var timer = null;
+    return function() {
+      var ctx = this, args = arguments;
+      clearTimeout(timer);
+      timer = setTimeout(function() { fn.apply(ctx, args); }, wait);
+    };
+  };
+
+  S.LockFunction = function(fn, interval) {
+    interval = interval || 50;
+    var lock = false;
+    var timer = null;
+    this.run = function() {
+      if (lock) return;
+      lock = true;
+      fn();
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function() { lock = false; timer = null; }, interval);
+    };
+    this.runNow = function() {
+      lock = true;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function() { lock = false; timer = null; }, interval);
+      fn();
+    };
+    this.cancel = function() {
+      if (timer) clearTimeout(timer);
+      lock = false;
+    };
+  };
+
+  S.onReady = function(cb) {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", cb, { once: true });
+    } else {
+      cb();
+    }
+  };
+
+  // ── 页面判断 ──
+  S.isLivePage = function() {
+    try {
+      var hostname = location.hostname;
+      var pathname = location.pathname;
+      if (hostname === "live.douyin.com") return true;
+      if ((hostname === "www.douyin.com" || hostname === "douyin.com") &&
+          (pathname.startsWith("/follow/live/") || pathname.startsWith("/root/live/"))) return true;
+    } catch (e) {}
+    return false;
+  };
+
+  S.isDouyinPage = function() {
+    try {
+      var hostname = location.hostname;
+      return hostname === "www.douyin.com" || hostname === "douyin.com" ||
+             hostname === "live.douyin.com" || hostname.endsWith(".iesdouyin.com");
+    } catch (e) {}
+    return false;
+  };
+
+  S.isVideoFeedPage = function() {
+    try {
+      var hostname = location.hostname;
+      var pathname = location.pathname;
+      if (hostname === "www.douyin.com" || hostname === "douyin.com") {
+        return pathname === "/" || pathname === "" || pathname.startsWith("/?");
+      }
+    } catch (e) {}
+    return false;
+  };
+
+  S.watchRouteChange = function(callback) {
+    var lastHref = location.href;
+    var check = function() {
+      if (location.href !== lastHref) { lastHref = location.href; callback(); }
+    };
+    ["pushState", "replaceState"].forEach(function(method) {
+      var origin = history[method];
+      history[method] = function() {
+        var ret = origin.apply(this, arguments);
+        setTimeout(check, 0);
+        return ret;
+      };
+    });
+    window.addEventListener("popstate", function() { setTimeout(check, 0); });
+    setInterval(check, 1000);
+  };
+
+  // ── 存储辅助 ──
+  S.storageGet = function(key, defaults) {
+    try {
+      var v = localStorage.getItem('gm_' + key);
+      if (v !== null) return JSON.parse(v);
+    } catch (e) {}
+    return defaults ? defaults[key] : undefined;
+  };
+
+  S.storageSet = function(key, value) {
+    try { localStorage.setItem('gm_' + key, JSON.stringify(value)); } catch (e) {}
+  };
+
+})(window.__DYLIVE_SHARED__);
+// === message-filter.js ===
+// douyin-live-assistant - 消息过滤器模块
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+(function(S) {
+  "use strict";
+
+  var DEFAULTS = S.DEFAULTS;
+
+  S.MessageFilter = {
+    customRegexList: [],
+
+    parseRules: function(getConfig) {
+      var get = getConfig || function(k) { return S.storageGet(k, DEFAULTS); };
+      var rules = get("filter_custom_rules") || "";
+      this.customRegexList = rules.split("\n").map(function(r) { return r.trim(); }).filter(function(r) { return r; }).map(function(r) {
+        try { return new RegExp(r, "i"); } catch (e) { return null; }
+      }).filter(function(r) { return r !== null; });
+    },
+
+    check: function(item, getConfig) {
+      var get = getConfig || function(k) { return S.storageGet(k, DEFAULTS); };
+      if (!get("filter_enable")) return false;
+      var dict = item || {};
+      var msgType = dict.chat_by || "";
+      var content = dict.content || "";
+      var displayType = dict.display_type || "";
+      if (get("filter_block_gift_msg") && (msgType === "gift" || displayType === "gift")) return true;
+      if (get("filter_block_lucky_bag") && (content.indexOf("福袋") > -1 || msgType === "lucky_bag" || content.indexOf("口令") > -1)) return true;
+      if (get("filter_block_emoji") && (displayType === "emoji" || /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u.test(content))) return true;
+      if (get("filter_block_room_message") && (displayType === "room_message" || displayType === "sys_msg")) return true;
+      for (var i = 0; i < this.customRegexList.length; i++) {
+        if (this.customRegexList[i].test(content)) return true;
+      }
+      return false;
+    },
+  };
+
+})(window.__DYLIVE_SHARED__);
+// === lucky-bag.js ===
+// douyin-live-assistant - 福袋自动抢夺模块
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+(function(S) {
+  "use strict";
+
+  var DEFAULTS = S.DEFAULTS;
+  var luckyBagLockFn = null;
+  var luckyBagGetConfig = null;
+
+  S.runLuckyBag = function() {
+    if (luckyBagLockFn && S.isLivePage()) {
+      luckyBagLockFn.run();
+    }
+  };
+
+  S.initLuckyBag = function(getConfig, domObserver) {
+    luckyBagGetConfig = getConfig || function(k) { return S.storageGet(k, DEFAULTS); };
+    var get = luckyBagGetConfig;
+    var luckyBagRegistered = false;
+
+    function init() {
+      if (!luckyBagLockFn) {
+        luckyBagLockFn = new S.LockFunction(function() {
+          var btns = document.querySelectorAll('[class*="lucky-draw-btn"],div[class*="lucky"] button');
+          btns.forEach(function(btn) {
+            var text = (btn.textContent || "").trim();
+            if (text.indexOf("参与") > -1 || text.indexOf("抢") > -1) {
+              btn.click();
+              console.log("[dylive] 自动抢福袋: " + text);
+              if (get("lucky_bag_notify")) {
+                try { new Notification("抖音助手", { body: "已参与福袋: " + text }); } catch (e) {}
+              }
+            }
+          });
+        }, 500);
+      }
+
+      if (!luckyBagRegistered && domObserver) {
+        luckyBagRegistered = true;
+        domObserver.onMutation(function() {
+          if (S.isLivePage() && get("enable_lucky_bag")) luckyBagLockFn.run();
+        });
+      }
+
+      if (S.isLivePage() && get("enable_lucky_bag")) luckyBagLockFn.run();
+    }
+
+    init();
+
+    // ── Electron 菜单桥接：同步抢福袋开关状态 ──
+    if (window.__DYLIVE_API__ && window.__DYLIVE_API__.onMenuToggle) {
+      try {
+        var initLuckyBag = get("enable_lucky_bag");
+        window.__DYLIVE_API__.syncSettingsToMenu({ enable_lucky_bag: initLuckyBag });
+      } catch(e) {}
+
+      window.__DYLIVE_API__.onMenuToggle(function(data) {
+        if (data && data.key === 'enable_lucky_bag') {
+          var value = !!data.value;
+          S.storageSet("enable_lucky_bag", value);
+          console.log("[dylive] 菜单切换 抢福袋:", value ? "开启" : "关闭");
+          if (value) {
+            if (S.isLivePage()) luckyBagLockFn.run();
+          }
+        }
+      });
+    }
+  };
+
+})(window.__DYLIVE_SHARED__);
+// === keyboard-shortcuts.js ===
+// douyin-live-assistant - 键盘快捷键系统
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+(function(S) {
+  "use strict";
+
+  var DEFAULTS = S.DEFAULTS;
+  var keyboardHandlerBound = false;
+
+  S.initKeyboardShortcuts = function(getConfig) {
+    var get = getConfig || function(k) { return S.storageGet(k, DEFAULTS); };
+    if (keyboardHandlerBound) return;
+    keyboardHandlerBound = true;
+
+    var isIgnore = function() {
+      var el = document.activeElement;
+      if (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+      if (!el) return true;
+      if (["input", "textarea"].indexOf((el.tagName || "").toLowerCase()) > -1) return true;
+      if (el.closest && (el.closest(".DraftEditor-editorContainer") ||
+          el.closest(".im-richtext-container") ||
+          el.closest(".comment-input-container") ||
+          el.closest(".danmakuInputContainer") ||
+          el.closest('[contenteditable="true"]'))) return true;
+      return false;
+    };
+
+    document.addEventListener("keydown", function(e) {
+      if (!get("shortcut_enable")) return;
+      if (isIgnore()) return;
+      var code = e.code;
+      var ctrl = e.ctrlKey, shift = e.shiftKey, alt = e.altKey, meta = e.metaKey;
+      var hasMod = ctrl || alt || meta;
+
+      // === 视频页快捷键 ===
+      if (!S.isLivePage() && !hasMod && get("shortcut_video_enable")) {
+        if (code === "Space" && get("sk_pause")) {
+          e.preventDefault();
+          var video = document.querySelector("video");
+          if (video) {
+            if (video.paused) video.play().catch(function() {});
+            else video.pause();
+          }
+          return;
+        }
+        if (code === "KeyF" && get("sk_fullscreen")) {
+          e.preventDefault();
+          var video = document.querySelector("video");
+          if (video && video.requestFullscreen) video.requestFullscreen();
+          return;
+        }
+        if (code === "KeyL" && get("sk_like")) {
+          e.preventDefault();
+          var likeBtn = document.querySelector('[data-e2e="feed-like-icon"],.dy-like-dislike span,div[class*="like-icon"]');
+          if (likeBtn) likeBtn.click();
+          return;
+        }
+        if (code === "KeyC" && get("sk_comment")) {
+          e.preventDefault();
+          var commentBtn = document.querySelector('[data-e2e="feed-comment-icon"],.comment-icon,div[class*="comment-icon"]');
+          if (commentBtn) commentBtn.click();
+          return;
+        }
+        if (code === "KeyS" && get("sk_collect")) {
+          e.preventDefault();
+          var collectBtn = document.querySelector('[data-e2e="feed-collect-icon"],.collect-icon,div[class*="collect"]');
+          if (collectBtn) collectBtn.click();
+          return;
+        }
+        if (code === "KeyV" && get("sk_copy_link")) {
+          e.preventDefault();
+          var shareBtn = document.querySelector('[data-e2e="feed-share-icon"],.share-icon,div[class*="share"]');
+          if (shareBtn) shareBtn.click();
+          return;
+        }
+        if (code === "KeyJ" && get("sk_clear_screen")) {
+          e.preventDefault();
+          var clearBtn = document.querySelector('[class*="clear-screen"],div:has(>svg path[d*="clear"])');
+          if (clearBtn) clearBtn.click();
+          return;
+        }
+        if (code === "KeyK" && get("sk_continuous_play")) {
+          e.preventDefault();
+          var autoPlayBtn = document.querySelector('[class*="auto-play"],[class*="continuous"]');
+          if (autoPlayBtn) autoPlayBtn.click();
+          return;
+        }
+        if (code === "KeyI" && get("sk_video_info")) {
+          e.preventDefault();
+          var infoBtn = document.querySelector('[class*="video-info"],div[class*="info-icon"]');
+          if (infoBtn) infoBtn.click();
+          return;
+        }
+        if (code === "KeyR" && get("sk_not_interested")) {
+          e.preventDefault();
+          var disinterestBtn = document.querySelector('[class*="not-interested"],div[class*="dislike"]');
+          if (disinterestBtn) disinterestBtn.click();
+          return;
+        }
+        if (code === "KeyG" && get("sk_follow")) {
+          e.preventDefault();
+          var followBtn = document.querySelector('[data-e2e="feed-follow-btn"],.follow-btn button,button:has(span:text("关注"))');
+          if (followBtn) followBtn.click();
+          return;
+        }
+        if (get("sk_page_up_down") && (code === "ArrowUp" || code === "ArrowDown")) {
+          e.preventDefault();
+          window.scrollBy({ top: code === "ArrowUp" ? -window.innerHeight : window.innerHeight, behavior: "smooth" });
+          return;
+        }
+        if (get("sk_fast_forward_back") && (code === "ArrowLeft" || code === "ArrowRight")) {
+          e.preventDefault();
+          var video = document.querySelector("video");
+          if (video) video.currentTime += code === "ArrowLeft" ? -5 : 5;
+          return;
+        }
+        if (code === "KeyY" && get("sk_fullscreen_page")) {
+          e.preventDefault();
+          var player = document.querySelector(".basePlayerContainer,.playerContainer");
+          if (player) {
+            if (player.classList.contains("dylive-page-fs")) {
+              player.classList.remove("dylive-page-fs");
+              S.removeStyle("dylive-page-fs");
+            } else {
+              player.classList.add("dylive-page-fs");
+              S.addStyle("dylive-page-fs",
+                '.dylive-page-fs{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;z-index:9999!important;background:#000!important}' +
+                '.dylive-page-fs video{object-fit:contain!important;height:100%!important;width:100%!important}'
+              );
+            }
+          }
+          return;
+        }
+      }
+
+      // 视频页+Shift: 搜索
+      if (!S.isLivePage() && shift && code === "Slash" && !hasMod && get("sk_search")) {
+        e.preventDefault();
+        var searchInput = document.querySelector('input[placeholder*="搜索"],.search-input input,#search-input');
+        if (searchInput) searchInput.focus();
+        return;
+      }
+    });
+  };
+
+})(window.__DYLIVE_SHARED__);
+// === webpack-hook.js ===
+// douyin-live-assistant - Webpack Hook Utility
+// Shared module for intercepting webpack messages across Electron and Extension
+
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+window.__DYLIVE_SHARED__.WebpackHook = {
+  messageHookActive: false,
+
+  init: function(messageFilter, getConfig) {
+    if (this.messageHookActive) return;
+    this.messageFilter = messageFilter;
+    this.getConfig = getConfig;
+    this.tryWebpackHook();
+    this.tryDecoderHook();
+  },
+
+  tryWebpackHook: function() {
+    var self = this;
+    if (self.messageHookActive) return;
+    try {
+      var chunkKey = Object.keys(window).find(function(k) { return k.startsWith("webpackChunkdouyin_live"); });
+      if (!chunkKey || !Array.isArray(window[chunkKey])) return;
+      var origPush = window[chunkKey].push;
+      window[chunkKey].push = function(chunk) {
+        var ret = origPush.apply(this, arguments);
+        try {
+          if (chunk && chunk[1]) {
+            var modules = chunk[1];
+            for (var modId in modules) {
+              var factory = modules[modId];
+              var origFactory = factory;
+              modules[modId] = function(module, exports, require) {
+                origFactory.call(this, module, exports, require);
+                try {
+                  if (exports && typeof exports === "object" &&
+                      (typeof exports.start === "function" || typeof exports.stop === "function") &&
+                      (exports.registerPublisher || exports.decode)) {
+                    self.wrapMessageDecoder(exports);
+                    self.messageHookActive = true;
+                    console.log("[dylive] Webpack Hook 已激活");
+                  }
+                } catch(e) {}
+              };
+            }
+          }
+        } catch(e) {}
+        return ret;
+      };
+    } catch(e) { console.log("[dylive] Webpack Hook 失败:", e.message); }
+  },
+
+  wrapMessageDecoder: function(decoder) {
+    var self = this;
+    if (decoder.__dylive_wrapped) return;
+    decoder.__dylive_wrapped = true;
+    var methods = ["decode", "handleMessage", "onMessage", "receiveMessage"];
+    methods.forEach(function(m) {
+      if (typeof decoder[m] === "function") {
+        var orig = decoder[m];
+        decoder[m] = function() {
+          try {
+            var data = arguments[0];
+            if (data && typeof data === "object") {
+              if (self.messageFilter && typeof self.messageFilter.check === "function") {
+                if (self.messageFilter.check(data, self.getConfig)) {
+                  console.log("[dylive] 消息已过滤:", (data.content || "").slice(0, 30));
+                  return;
+                }
+              }
+            }
+          } catch(e) {}
+          return orig.apply(this, arguments);
+        };
+      }
+    });
+  },
+
+  tryDecoderHook: function() {
+    var self = this;
+    if (self.messageHookActive) return;
+    try {
+      var checkAndWrap = function() {
+        var allFns = [];
+        var visited = new WeakSet();
+        var traverse = function(obj, path, depth) {
+          if (!obj || typeof obj !== "object" || depth > 4) return;
+          if (visited.has(obj)) return;
+          visited.add(obj);
+          if (typeof obj.decode === "function" && typeof obj.encode === "function") {
+            allFns.push({ obj: obj, path: path });
+          }
+          if (Array.isArray(obj)) {
+            obj.forEach(function(item, i) { traverse(item, path + "[" + i + "]", depth + 1); });
+          } else {
+            Object.keys(obj).forEach(function(k) { traverse(obj[k], path + "." + k, depth + 1); });
+          }
+        };
+        traverse(window, "window", 0);
+        allFns.forEach(function(item) {
+          self.wrapMessageDecoder(item.obj);
+          console.log("[dylive] Hooked decoder:", item.path);
+        });
+        if (allFns.length > 0) {
+          self.messageHookActive = true;
+        }
+      };
+      checkAndWrap();
+      setTimeout(checkAndWrap, 2000);
+      setTimeout(checkAndWrap, 5000);
+    } catch(e) { console.log("[dylive] Decoder Hook 失败:", e.message); }
+  },
+};
+
+// === download-api.js ===
+// douyin-live-assistant - Extension Download API Polyfill
+// 为 Chrome 扩展 content script 提供 download API，替代 Electron 主进程功能
+window.__DYLIVE_API__ = window.__DYLIVE_API__ || {};
+
+(function() {
+  "use strict";
+  var API = window.__DYLIVE_API__;
+
+  // streamVideo: Chrome 扩展没有主进程流式下载能力，直接返回拒绝让调用方走 fetch fallback
+  API.streamVideo = function(url, onProgress) {
+    return Promise.reject(new Error("streamVideo 仅 Electron 支持，已自动降级到 fetch"));
+  };
+
+  // downloadResource: 通过 chrome.runtime.sendMessage 委托 background 下载
+  API.downloadResource = function(url, filename, dir) {
+    return new Promise(function(resolve, reject) {
+      try {
+        if (chrome && chrome.runtime && chrome.runtime.sendMessage) {
+          chrome.runtime.sendMessage(
+            { type: "download", url: url, filename: filename, saveAs: false },
+            function(response) {
+              if (chrome.runtime.lastError) {
+                reject(new Error(chrome.runtime.lastError.message));
+              } else if (response && response.success) {
+                resolve(response);
+              } else {
+                reject(new Error(response ? response.error : "下载失败"));
+              }
+            }
+          );
+        } else {
+          // 无 chrome API 时使用 fetch + Blob + anchor 降级
+          fetch(url)
+            .then(function(res) { return res.blob(); })
+            .then(function(blob) {
+              var blobUrl = URL.createObjectURL(blob);
+              var a = document.createElement("a");
+              a.href = blobUrl;
+              a.download = filename || "";
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              setTimeout(function() { URL.revokeObjectURL(blobUrl); }, 60000);
+              resolve({ success: true, filename: filename });
+            })
+            .catch(reject);
+        }
+      } catch(e) {
+        reject(e);
+      }
+    });
+  };
+
+  // batchDownloadResources: 逐个调用 downloadResource
+  API.batchDownloadResources = function(batch, dir) {
+    var total = batch.length;
+    var completed = 0;
+    var failed = 0;
+    var results = [];
+
+    return new Promise(function(resolveAll) {
+      if (total === 0) {
+        resolveAll({ total: 0, completed: 0, failed: 0, results: [] });
+        return;
+      }
+      var processNext = function(index) {
+        if (index >= total) {
+          resolveAll({ total: total, completed: completed, failed: failed, results: results });
+          return;
+        }
+        var item = batch[index];
+        API.downloadResource(item.url, item.filename, "")
+          .then(function(r) {
+            completed++;
+            results.push({ url: item.url, success: true });
+            setTimeout(function() { processNext(index + 1); }, 200);
+          })
+          .catch(function(e) {
+            failed++;
+            results.push({ url: item.url, success: false, error: e.message });
+            setTimeout(function() { processNext(index + 1); }, 200);
+          });
+      };
+      processNext(0);
+    });
+  };
+
+  // getDownloadsPath: Chrome 扩展中返回空字符串（使用浏览器默认下载目录）
+  API.getDownloadsPath = function() {
+    return Promise.resolve({ path: "" });
+  };
+
+  // selectDirectory: Chrome 扩展不支持目录选择，返回取消
+  API.selectDirectory = function() {
+    return Promise.resolve({ canceled: true });
+  };
+
+  // showPreview: 使用 ResourcePanel 内建预览（fetch fallback 已覆盖）
+  API.showPreview = function(url, filename) {
+    return Promise.resolve({ url: url, filename: filename });
+  };
+
+  console.log("[dylive-ext] Download API polyfill 已注入");
+})();
+
+// === storage-bridge.js ===
+// douyin-live-assistant - Extension Storage Bridge
+// chrome.storage.local 桥接层，引用共享 DEFAULTS
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+(function() {
+  "use strict";
+  var DEFAULTS = window.__DYLIVE_SHARED__.DEFAULTS;
+
+  var StorageBridge = (function() {
+    var cache = {};
+    var ready = false;
+    var pendingTasks = [];
 
     function init(callback) {
-      chrome.storage.local.get(null, (items) => {
+      chrome.storage.local.get(null, function(items) {
         cache = items || {};
         ready = true;
         callback();
-        pendingTasks.forEach(fn => fn());
+        pendingTasks.forEach(function(fn) { fn(); });
         pendingTasks.length = 0;
       });
     }
@@ -27,31 +885,41 @@
 
     function set(key, value) {
       cache[key] = value;
-      chrome.storage.local.set({ [key]: value });
+      var obj = {};
+      obj[key] = value;
+      chrome.storage.local.set(obj);
     }
 
     function ensureReady(fn) {
       if (ready) fn(); else pendingTasks.push(fn);
     }
 
-    return { init, get, set, ensureReady, isReady: () => ready };
+    return { init: init, get: get, set: set, ensureReady: ensureReady, isReady: function() { return ready; } };
   })();
 
-  // ── 统一 DOM 观察器：单 MutationObserver + rAF 批处理 ──
-  const DomObserver = (function() {
-    let instance = null;
-    let pending = false;
-    const handlers = [];
+  window.__DYLIVE_SHARED__.StorageBridge = StorageBridge;
+})();
+// === dom-observer.js ===
+// douyin-live-assistant - Extension DOM Observer
+// 统一 MutationObserver + rAF 批处理
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+(function() {
+  "use strict";
+  var DomObserver = (function() {
+    var instance = null;
+    var pending = false;
+    var handlers = [];
 
     function flush() {
       pending = false;
-      for (let i = 0; i < handlers.length; i++) {
+      for (var i = 0; i < handlers.length; i++) {
         try { handlers[i](); } catch (e) {}
       }
     }
 
     return {
-      onMutation(fn) {
+      onMutation: function(fn) {
         handlers.push(fn);
         if (!instance) {
           instance = new MutationObserver(function() {
@@ -66,18 +934,56 @@
     };
   })();
 
+  window.__DYLIVE_SHARED__.DomObserver = DomObserver;
+})();
+// === content-entry.js ===
+// douyin-live-assistant - Extension Content Entry
+// 引用共享模块，包含 Extension 特有逻辑
+(function () {
+  "use strict";
+  var S = window.__DYLIVE_SHARED__;
+  var DEFAULTS = S.DEFAULTS;
+  var CssBlocks = S.CssBlocks;
+  var CSS_BLOCK_MAP = S.CSS_BLOCK_MAP;
+  var StorageBridge = S.StorageBridge;
+  var DomObserver = S.DomObserver;
+  var MessageFilter = S.MessageFilter;
+  var CONFIG = S.CONFIG;
+
+  const log = (...args) => console.log('[dylive]', ...args);
+
+  // ── 获取配置 ──
+  function getConfig(key) {
+    return StorageBridge.get(key);
+  }
+
+  // ── 创建 style 元素 ──
+  function addStyle(id, css) {
+    var style = document.getElementById(id);
+    if (!style) {
+      style = document.createElement("style");
+      style.id = id;
+      (document.head || document.documentElement).appendChild(style);
+    }
+    style.textContent = css || "";
+    return style;
+  }
+
+  function removeStyle(id) {
+    var style = document.getElementById(id);
+    if (style) style.remove();
+  }
+
   /* =========================================================
-   *  页面级 bytedance:// 拦截（从源头掐断，避免系统弹窗）
+   *  页面级 bytedance:// 拦截
    * ========================================================= */
   (function setupProtocolIntercept() {
     const BLOCKED = 'bytedance://';
-
     const _open = window.open;
     window.open = function (url, ...args) {
       if (typeof url === 'string' && url.startsWith(BLOCKED)) return null;
       return _open.call(this, url, ...args);
     };
-
     const _assign = Location.prototype.assign;
     Location.prototype.assign = function (url) {
       if (typeof url === 'string' && url.startsWith(BLOCKED)) return;
@@ -102,12 +1008,10 @@
         });
       }
     } catch (e) {}
-
     document.addEventListener('click', function (e) {
       const a = e.target.closest('a[href^="' + BLOCKED + '"]');
       if (a) { e.preventDefault(); e.stopImmediatePropagation(); }
     }, true);
-
     var _pushState = history.pushState;
     var _replaceState = history.replaceState;
     history.pushState = function (state, title, url) {
@@ -118,7 +1022,6 @@
       if (typeof url === 'string' && url.startsWith(BLOCKED)) return;
       return _replaceState.call(this, state, title, url);
     };
-
     DomObserver.onMutation(function() {
       const links = document.querySelectorAll('a[href^="' + BLOCKED + '"]');
       for (let i = 0; i < links.length; i++) {
@@ -130,11 +1033,10 @@
   })();
 
   /* =========================================================
-   *  退出按钮劫持：点击"退出直播间" → history.back()
+   *  退出按钮劫持
    * ========================================================= */
   (function() {
-    const EXIT_KEYWORDS = ['退出直播间', '退出'];
-
+    const EXIT_KEYWORDS = CONFIG.EXIT_KEYWORDS || ['退出直播间', '退出'];
     document.addEventListener('click', function(e) {
       const el = e.target.closest('button, a, [role="button"], div, span');
       if (!el) return;
@@ -142,1140 +1044,192 @@
       const aria = (el.getAttribute('aria-label') || '').trim();
       const isExit = EXIT_KEYWORDS.some(k => raw.includes(k) || aria.includes(k));
       if (!isExit) return;
-
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
-      console.log('[dylive] 拦截退出按钮点击，执行 history.back()');
+      log('拦截退出按钮点击，执行 history.back()');
       history.back();
     }, true);
-
-    function patchExitButtons() {
-      const all = document.querySelectorAll('button, a, [role="button"], div, span');
-      for (let i = 0; i < all.length; i++) {
-        const el = all[i];
-        const raw = (el.textContent || '').trim();
-        const aria = (el.getAttribute('aria-label') || '').trim();
-        if (EXIT_KEYWORDS.some(k => raw.includes(k) || aria.includes(k))) {
-          el.onclick = function(e) {
-            if (e) { e.preventDefault(); e.stopPropagation(); }
-            console.log('[dylive] onclick 覆写：退出直播间');
-            history.back();
-            return false;
-          };
-          el.setAttribute('data-dylive-patched', '1');
-        }
-      }
-    }
-
-    setTimeout(patchExitButtons, 2000);
-    if (window.MutationObserver) {
-      const obs = new MutationObserver(function() { patchExitButtons(); });
-      obs.observe(document.body || document.documentElement, { childList: true, subtree: true });
-    }
   })();
 
   /* =========================================================
-   *  基础工具与配置
+   *  页面屏蔽（登录弹窗 / 搜索框 / 导航栏）
    * ========================================================= */
+  var pageBlockStyleId = 'dylive-page-block';
 
-  const log = (...args) => console.log('[dylive]', ...args);
-
-  const DEFAULTS = {
-    enable_all: true,
-
-    // ── 布局屏蔽 - 聊天室 ──
-    block_message_broadcast: true,
-    block_bottom_area: true,
-    block_vip_seats: false,
-    block_user_level_icon: false,
-    block_user_vip_icon: false,
-    block_user_fans_icon: false,
-    block_chatroom: false,
-
-    // ── 布局屏蔽 - 视频区域 ──
-    block_gift_effects: true,
-    block_yellow_car: true,
-    block_exhibition_tooltip: true,
-    block_danmaku: true,
-    block_gifts_container: true,
-
-    // ── 功能 ──
-    clarity: "",
-    enable_lucky_bag: true,
-    lucky_bag_notify: false,
-
-    // ── 消息过滤器 ──
-    filter_enable: true,
-    filter_block_gift_msg: false,
-    filter_block_lucky_bag: false,
-    filter_block_emoji: false,
-    filter_block_room_message: true,
-    filter_custom_rules: "",
-
-    // ── 快捷键 ──
-    shortcut_enable: true,
-    shortcut_video_enable: true,
-    shortcut_live_enable: true,
-
-    // ── 视频浏览 ──
-    video_filter_enable: false,
-    video_filter_rules: "",
-    video_filter_block_ads: true,
-    video_filter_block_live: false,
-    video_filter_block_follow: true,
-    video_fullscreen_enable: true,
-    video_fullscreen_dblclick: true,
-    video_fullscreen_hover_ctrl: true,
-    video_disable_autoplay: false,
-    video_speed: "1",
-    mobile_mode_enable: false,
-    comment_time_jump: false,
-    video_bg_color: "",
-    comment_bg_color: "",
-
-    // ── 页面屏蔽 ──
-    block_search_enable: false,
-    block_login_popup: true,
-    block_left_home: false,
-    block_left_recommend: false,
-    block_left_follow: false,
-    block_left_friend: false,
-    block_left_my: false,
-    block_left_live: false,
-    block_left_vs: false,
-    block_left_series: false,
-    block_left_microgame: false,
-    block_left_ai_search: false,
-    block_top_client: true,
-    block_top_diamond: true,
-    block_top_quick: false,
-    block_top_notify: false,
-    block_top_msg: false,
-    block_top_submit: false,
-    block_top_wallpaper: false,
-
-    // ── 快捷键明细（视频页） ──
-    sk_like: true,
-    sk_comment: true,
-    sk_collect: true,
-    sk_copy_link: true,
-    sk_clear_screen: true,
-    sk_continuous_play: true,
-    sk_video_info: true,
-    sk_not_interested: true,
-    sk_enter_profile: true,
-    sk_follow: true,
-    sk_search: true,
-    sk_page_up_down: true,
-    sk_fast_forward_back: true,
-    sk_pause: true,
-    sk_fullscreen_page: true,
-    sk_fullscreen: true,
+  // 页面屏蔽 CSS 规则映射 — 左侧导航
+  var PAGE_BLOCK_SELECTORS = {
+    block_search_enable: '#search-bar,[class*="search-bar"],div[class*="search-container"],.search-input-wrapper{display:none!important}',
+    block_login_popup: '[class*="login-modal"],[class*="login-popup"],[class*="loginMask"],div[class*="Login"]:not(body),[class*="guide-mask"]{display:none!important}',
+    block_left_home: '[class*="left-nav"] [data-e2e*="home"],[class*="sidebar"] [data-e2e*="home"],a[href*="/home"]{display:none!important}',
+    block_left_recommend: '[class*="left-nav"] [data-e2e*="recommend"],[class*="sidebar"] [data-e2e*="recommend"]{display:none!important}',
+    block_left_follow: '[class*="left-nav"] [data-e2e*="follow"],[class*="sidebar"] [data-e2e*="follow"]{display:none!important}',
+    block_left_friend: '[class*="left-nav"] [data-e2e*="friend"],[class*="sidebar"] [data-e2e*="friend"]{display:none!important}',
+    block_left_my: '[class*="left-nav"] [data-e2e*="my"],[class*="sidebar"] [data-e2e*="my"],[class*="left-nav"] [data-e2e*="profile"]{display:none!important}',
+    block_left_live: '[class*="left-nav"] [data-e2e*="live"],[class*="sidebar"] [data-e2e*="live"]{display:none!important}',
+    block_left_vs: '[class*="left-nav"] [data-e2e*="vs"],[class*="sidebar"] [data-e2e*="vs"],[class*="left-nav"] [data-e2e*="放映厅"]{display:none!important}',
+    block_left_series: '[class*="left-nav"] [data-e2e*="series"],[class*="sidebar"] [data-e2e*="series"],[class*="left-nav"] [data-e2e*="短剧"]{display:none!important}',
+    block_left_microgame: '[class*="left-nav"] [data-e2e*="microgame"],[class*="sidebar"] [data-e2e*="microgame"]{display:none!important}',
+    block_left_ai_search: '[class*="left-nav"] [data-e2e*="ai"],[class*="sidebar"] [data-e2e*="ai"]{display:none!important}',
+    block_top_client: '[class*="top-nav"] [data-e2e*="client"],[class*="header"] [data-e2e*="client"]{display:none!important}',
+    block_top_diamond: '[class*="top-nav"] [data-e2e*="diamond"],[class*="header"] [data-e2e*="diamond"]{display:none!important}',
+    block_top_quick: '[class*="top-nav"] [data-e2e*="quick"],[class*="header"] [data-e2e*="quick"]{display:none!important}',
+    block_top_notify: '[class*="top-nav"] [data-e2e*="notify"],[class*="header"] [data-e2e*="notify"]{display:none!important}',
+    block_top_msg: '[class*="top-nav"] [data-e2e*="msg"],[class*="header"] [data-e2e*="msg"]{display:none!important}',
+    block_top_submit: '[class*="top-nav"] [data-e2e*="submit"],[class*="header"] [data-e2e*="submit"]{display:none!important}',
+    block_top_wallpaper: '[class*="top-nav"] [data-e2e*="wallpaper"],[class*="header"] [data-e2e*="wallpaper"]{display:none!important}',
   };
 
-  const GM = {
-    get(key) {
-      return StorageBridge.get(key);
-    },
-    set(key, value) {
-      StorageBridge.set(key, value);
-    },
-  };
+  function updatePageBlocking() {
+    if (!getConfig('enable_all')) { removeStyle(pageBlockStyleId); return; }
+    var css = '';
+    Object.keys(PAGE_BLOCK_SELECTORS).forEach(function(key) {
+      if (getConfig(key)) css += PAGE_BLOCK_SELECTORS[key] + '\n';
+    });
+    if (css) addStyle(pageBlockStyleId, css); else removeStyle(pageBlockStyleId);
+  }
 
-  function addStyle(id, css) {
-    let style = document.getElementById(id);
-    if (!style) {
-      style = document.createElement("style");
-      style.id = id;
-      (document.head || document.documentElement).appendChild(style);
+  /* =========================================================
+   *  视频浏览功能（过滤 / 播放控制 / 背景色 / 手机模式）
+   * ========================================================= */
+  var videoFeatureStyleId = 'dylive-video-features';
+
+  function updateVideoFeatures() {
+    if (!getConfig('enable_all')) { removeStyle(videoFeatureStyleId); return; }
+    var css = '';
+
+    // 视频过滤
+    if (getConfig('video_filter_enable')) {
+      if (getConfig('video_filter_block_ads'))
+        css += '[data-e2e*="ad"],[class*="ad-card"],[class*="adCard"]{display:none!important}\n';
+      if (getConfig('video_filter_block_live'))
+        css += '[data-e2e*="live"],[class*="live-card"]{display:none!important}\n';
+      if (getConfig('video_filter_block_follow'))
+        css += '[class*="follow-card"],[data-e2e*="follow-card"]{display:none!important}\n';
     }
-    style.textContent = css || "";
-    return style;
-  }
 
-  function removeStyle(id) {
-    const style = document.getElementById(id);
-    if (style) style.remove();
-  }
+    // 播放控制 — 全屏模式
+    if (getConfig('video_fullscreen_enable'))
+      css += '.xgplayer video, video[class*="player"]{object-fit:contain!important}\n';
 
-  function debounce(fn, wait) {
-    let timer = null;
-    return function (...args) {
-      clearTimeout(timer);
-      timer = setTimeout(() => fn.apply(this, args), wait);
-    };
-  }
+    // 播放控制 — 悬停控件
+    if (getConfig('video_fullscreen_hover_ctrl'))
+      css += '.xgplayer .xgplayer-controls{opacity:0!important;transition:opacity .3s!important}\n' +
+             '.xgplayer:hover .xgplayer-controls{opacity:1!important}\n';
 
-  function LockFunction(fn, interval) {
-    interval = interval || 50;
-    let lock = false;
-    let timer = null;
-    this.run = function () {
-      if (lock) return;
-      lock = true;
-      fn();
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => { lock = false; timer = null; }, interval);
-    };
-    this.runNow = function () {
-      lock = true;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => { lock = false; timer = null; }, interval);
-      fn();
-    };
-    this.cancel = function () {
-      if (timer) clearTimeout(timer);
-      lock = false;
-    };
-  }
+    // 背景色
+    var videoBg = getConfig('video_bg_color');
+    if (videoBg) css += '#douyin-right-container,[class*="video-container"],.player-container{background-color:' + videoBg + '!important}\n';
+    var commentBg = getConfig('comment_bg_color');
+    if (commentBg) css += '[class*="comment-container"],[class*="comment-list"]{background-color:' + commentBg + '!important}\n';
 
-  function onReady(cb) {
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", cb, { once: true });
-    } else {
-      cb();
+    // 手机模式
+    if (getConfig('mobile_mode_enable'))
+      css += '#douyin-right-container,body{max-width:480px!important;margin:0 auto!important}\n';
+
+    if (css) addStyle(videoFeatureStyleId, css); else removeStyle(videoFeatureStyleId);
+
+    // 播放倍速 — JS 实现
+    var speedVal = getConfig('video_speed');
+    if (speedVal && speedVal !== '1') {
+      var speed = parseFloat(speedVal);
+      document.querySelectorAll('video').forEach(function(v) {
+        try { v.playbackRate = speed; } catch(e) {}
+      });
+    }
+
+    // 禁止自动播放 — JS 实现
+    if (getConfig('video_disable_autoplay')) {
+      document.querySelectorAll('video[autoplay],video:not([paused])').forEach(function(v) {
+        try { if (!v.paused) v.pause(); } catch(e) {}
+      });
     }
   }
 
-  /* =========================================================
-   *  页面判断
-   * ========================================================= */
+  // 双击全屏 — 事件监听
+  (function setupDoubleClickFullscreen() {
+    document.addEventListener('dblclick', function(e) {
+      if (!getConfig('enable_all') || !getConfig('video_fullscreen_dblclick')) return;
+      var video = e.target.closest('video');
+      if (!video) return;
+      e.preventDefault();
+      try {
+        if (video.requestFullscreen) video.requestFullscreen();
+        else if (video.webkitRequestFullscreen) video.webkitRequestFullscreen();
+      } catch(ex) {}
+    }, true);
+  })();
 
-  function isLivePage() {
-    try {
-      const { hostname, pathname } = location;
-      if (hostname === "live.douyin.com") return true;
-      if ((hostname === "www.douyin.com" || hostname === "douyin.com") &&
-          (pathname.startsWith("/follow/live/") || pathname.startsWith("/root/live/"))) return true;
-    } catch (e) {}
-    return false;
-  }
-
-  function isDouyinPage() {
-    try {
-      const hostname = location.hostname;
-      return hostname === "www.douyin.com" || hostname === "douyin.com" ||
-             hostname === "live.douyin.com" || hostname.endsWith(".iesdouyin.com");
-    } catch (e) {}
-    return false;
-  }
-
-  function isVideoFeedPage() {
-    try {
-      const { hostname, pathname } = location;
-      if (hostname === "www.douyin.com" || hostname === "douyin.com") {
-        return pathname === "/" || pathname === "" || pathname.startsWith("/?");
-      }
-    } catch (e) {}
-    return false;
-  }
-
-  function watchRouteChange(callback) {
-    let lastHref = location.href;
-    const check = () => {
-      if (location.href !== lastHref) { lastHref = location.href; callback(); }
-    };
-    ["pushState", "replaceState"].forEach((method) => {
-      const origin = history[method];
-      history[method] = function (...args) { const ret = origin.apply(this, args); setTimeout(check, 0); return ret; };
-    });
-    window.addEventListener("popstate", () => setTimeout(check, 0));
-    setInterval(check, 1000);
-  }
+  // DOM 变化时重新应用视频功能
+  DomObserver.onMutation(function() {
+    updateVideoFeatures();
+  });
 
   /* =========================================================
-   *  CSS 布局屏蔽
+   *  CSS 屏蔽注入
    * ========================================================= */
+  var cssStyleId = 'dylive-css-blocks';
 
-  const CssBlocks = {
-    message_broadcast: `#chatroom .webcast-chatroom___bottom-message,#chatroom>div>div>pace-island:has(div[style*="new_grade_enter"]),#chatroom>div>div>div:has(div[style*="new_grade_enter"]){display:none!important}`,
-    bottom_area: `.webcast-chatroom___list{clip-path:none!important}`,
-    vip_seats: `#chatroom>div>div:has(#audiencePanelScrollId),#chatroom>div>div:has([data-e2e="live-room-audience"]),#chatroom>pace-island>div>div:has([data-e2e="live-room-audience"]){display:none!important}`,
-    user_level_icon: `#chatroom .webcast-chatroom___item img[src*="level"],#chatroom .webcast-chatroom___item img[src*="aweme_grade_buff"],#chatroom .webcast-chatroom___item img[src*="league"]{display:none!important}`,
-    user_vip_icon: `#chatroom .webcast-chatroom___item img[src*="subscribe"],#chatroom .webcast-chatroom___item div[style*="vip"]{display:none!important}`,
-    user_fans_icon: `#chatroom .webcast-chatroom___item span:has(>div[style*="fansclub"]),#chatroom .webcast-chatroom___item div[style*="fansclub"]{display:none!important}`,
-    chatroom_all: `#chatroom,#douyin-live-app div[class*="room-chat"]{display:none!important}`,
-    gift_effects: `.webcast-chatroom___gift-message,.gift-effect-layer,[class*="giftEffect-canvas"],div[class*="gift-animation"],div[style*="gift"]:not(:has(video)),canvas:not(:has(+video)){display:none!important}`,
-    yellow_car: `[class*="shop-icon"],[class*="yellowDuck"],[data-e2e="feed-live-barrage-shop"],div[data-e2e*="shop"],div:has(>[data-e2e*="shop"]){display:none!important}`,
-    exhibition_tooltip: `[class*="exhibition-tip"],[class*="exhibitionTip"],div[style*="exhibition"]{display:none!important}`,
-    danmaku: `.webcast-chatroom___barrage,[class*="barrage"],div:has(>[class*="barrage"]){display:none!important}`,
-    gifts_container: `.gift-panel,.webcast-chatroom___gift-panel,[class*="gift-panel"],div:has(+.gift-panel){display:none!important}`,
-  };
-
-  const CSS_BLOCK_MAP = {
-    block_message_broadcast: "message_broadcast",
-    block_bottom_area: "bottom_area",
-    block_vip_seats: "vip_seats",
-    block_user_level_icon: "user_level_icon",
-    block_user_vip_icon: "user_vip_icon",
-    block_user_fans_icon: "user_fans_icon",
-    block_chatroom: "chatroom_all",
-    block_gift_effects: "gift_effects",
-    block_yellow_car: "yellow_car",
-    block_exhibition_tooltip: "exhibition_tooltip",
-    block_danmaku: "danmaku",
-    block_gifts_container: "gifts_container",
-  };
-
-  let activeCssBlocks = {};
-
-  function applyCssBlock(key, enable) {
-    const blockName = CSS_BLOCK_MAP[key];
-    if (!blockName) return;
-    if (enable) {
-      if (!activeCssBlocks[key]) {
-        addStyle("dylive-" + key, CssBlocks[blockName]);
-        activeCssBlocks[key] = true;
-      }
-    } else {
-      removeStyle("dylive-" + key);
-      activeCssBlocks[key] = false;
-    }
-  }
-
-  function applyAllCssBlocks() {
-    Object.keys(CSS_BLOCK_MAP).forEach(key => {
-      applyCssBlock(key, GM.get(key));
-    });
-  }
-
-  /* =========================================================
-   *  清晰度选择
-   * ========================================================= */
-
-  const QualityMap = { bluray: 4, super: 3, high: 2, standard: 1, auto: 0 };
-
-  function setQuality(quality) {
-    if (!quality || !QualityMap[quality]) return;
-    const qv = QualityMap[quality];
-    log("设置清晰度: " + quality + " (值: " + qv + ")");
-    try {
-      const fiberRoot = document.querySelector("#douyin-live-app")?._reactRootContainer?._internalRoot;
-      if (fiberRoot) {
-        let node = fiberRoot.current;
-        function walk(n) {
-          if (!n) return;
-          if (n.memoizedProps && n.memoizedProps.qualityOptions) {
-            const props = n.memoizedProps;
-            if (typeof props.onQualityChange === "function") {
-              props.onQualityChange(qv);
-              return true;
-            }
-          }
-          return walk(n.child) || walk(n.sibling);
-        }
-        walk(node);
-      }
-    } catch (e) { log("React Props 设置清晰度失败: " + e.message); }
-    try {
-      const qualityBtn = document.querySelector('[data-e2e="live-quality"]') ||
-        document.querySelector('div[class*="quality"]');
-      if (qualityBtn) {
-        qualityBtn.click();
-        setTimeout(() => {
-          const opts = document.querySelectorAll('[class*="qualityOption"],[class*="option"]');
-          if (opts.length >= qv) opts[qv - 1]?.click();
-        }, 300);
-      }
-    } catch (e2) { log("DOM 设置清晰度失败: " + e2.message); }
-  }
-
-  /* =========================================================
-   *  消息过滤器
-   * ========================================================= */
-
-  const MessageFilter = {
-    customRegexList: [],
-    parseRules() {
-      const rules = GM.get("filter_custom_rules") || "";
-      this.customRegexList = rules.split("\n").map(r => r.trim()).filter(r => r).map(r => {
-        try { return new RegExp(r, "i"); } catch (e) { return null; }
-      }).filter(r => r !== null);
-    },
-    check(item) {
-      if (!GM.get("filter_enable")) return false;
-      const dict = item || {};
-      const msgType = dict.chat_by || "";
-      const content = dict.content || "";
-      const displayType = dict.display_type || "";
-      if (GM.get("filter_block_gift_msg") && (msgType === "gift" || displayType === "gift")) return true;
-      if (GM.get("filter_block_lucky_bag") && (content.includes("福袋") || msgType === "lucky_bag" || content.includes("口令"))) return true;
-      if (GM.get("filter_block_emoji") && (displayType === "emoji" || /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u.test(content))) return true;
-      if (GM.get("filter_block_room_message") && (displayType === "room_message" || displayType === "sys_msg")) return true;
-      for (const re of this.customRegexList) {
-        if (re.test(content)) return true;
-      }
-      return false;
-    },
-  };
-
-  /* =========================================================
-   *  Webpack Hook 消息拦截 (三策略)
-   * ========================================================= */
-
-  let messageHookActive = false;
-
-  function tryWebpackHook() {
-    if (messageHookActive) return;
-    try {
-      const chunkKey = Object.keys(window).find(k => k.startsWith("webpackChunkdouyin_live"));
-      if (!chunkKey || !Array.isArray(window[chunkKey])) return;
-      const origPush = window[chunkKey].push;
-      window[chunkKey].push = function (chunk) {
-        const ret = origPush.apply(this, arguments);
-        try {
-          if (chunk && chunk[1]) {
-            const modules = chunk[1];
-            for (const modId in modules) {
-              const factory = modules[modId];
-              const origFactory = factory;
-              modules[modId] = function (module, exports, require) {
-                origFactory.call(this, module, exports, require);
-                try {
-                  if (exports && typeof exports === "object" &&
-                      (typeof exports.start === "function" || typeof exports.stop === "function") &&
-                      (exports.registerPublisher || exports.decode)) {
-                    wrapMessageDecoder(exports);
-                    messageHookActive = true;
-                    log("Webpack Hook 已激活");
-                  }
-                } catch (e) {}
-              };
-            }
-          }
-        } catch (e) {}
-        return ret;
-      };
-    } catch (e) { log("Webpack Hook 失败: " + e.message); }
-  }
-
-  function wrapMessageDecoder(decoder) {
-    if (decoder.__dylive_wrapped) return;
-    decoder.__dylive_wrapped = true;
-    const methods = ["decode", "handleMessage", "onMessage", "receiveMessage"];
-    methods.forEach(m => {
-      if (typeof decoder[m] === "function") {
-        const orig = decoder[m];
-        decoder[m] = function (...args) {
-          try {
-            const data = args[0];
-            if (data && typeof data === "object") {
-              if (MessageFilter.check(data)) {
-                log("消息已过滤: " + (data.content || "").slice(0, 30));
-                return;
-              }
-            }
-          } catch (e) {}
-          return orig.apply(this, args);
-        };
+  function updateCSS() {
+    if (!getConfig('enable_all')) { removeStyle(cssStyleId); return; }
+    var css = '';
+    Object.keys(CSS_BLOCK_MAP).forEach(function(key) {
+      if (getConfig(key)) {
+        var blockKey = CSS_BLOCK_MAP[key];
+        if (CssBlocks[blockKey]) css += CssBlocks[blockKey] + '\n';
       }
     });
+    addStyle(cssStyleId, css);
   }
 
-  function tryDecoderHook() {
-    if (messageHookActive) return;
-    try {
-      const checkAndWrap = () => {
-        const allFns = [];
-        const visited = new WeakSet();
-        const traverse = (obj, path, depth) => {
-          if (!obj || typeof obj !== "object" || depth > 4) return;
-          if (visited.has(obj)) return;
-          visited.add(obj);
-          if (typeof obj.decode === "function" && typeof obj.encode === "function") {
-            allFns.push({ obj, path });
-          }
-          if (Array.isArray(obj)) {
-            obj.forEach((item, i) => traverse(item, path + "[" + i + "]", depth + 1));
-          } else {
-            Object.keys(obj).forEach(k => traverse(obj[k], path + "." + k, depth + 1));
-          }
-        };
-        traverse(window, "window", 0);
-        for (const { obj } of allFns) {
-          wrapMessageDecoder(obj);
-          messageHookActive = true;
-          log("Decoder Hook 已激活");
-          return;
-        }
-      };
-      checkAndWrap();
-      if (!messageHookActive) {
-        setTimeout(checkAndWrap, 2000);
-        setTimeout(checkAndWrap, 5000);
-      }
-    } catch (e) { log("Decoder Hook 失败: " + e.message); }
+  DomObserver.onMutation(function() {
+    updateCSS();
+    updatePageBlocking();
+  });
+
+  /* =========================================================
+   *  Webpack Hook（消息拦截）
+   * ========================================================= */
+  if (window.__DYLIVE_SHARED__ && window.__DYLIVE_SHARED__.WebpackHook) {
+    window.__DYLIVE_SHARED__.WebpackHook.init(MessageFilter, getConfig);
   }
 
   /* =========================================================
    *  福袋自动抢夺
    * ========================================================= */
-
-  let luckyBagLockFn = null, luckyBagRegistered = false;
-
-  function initLuckyBag() {
-    if (!luckyBagLockFn) {
-      luckyBagLockFn = new LockFunction(() => {
-        const btns = document.querySelectorAll('[class*="lucky-draw-btn"],div[class*="lucky"] button');
-        btns.forEach(btn => {
-          const text = (btn.textContent || "").trim();
-          if (text.includes("参与") || text.includes("抢")) {
-            btn.click();
-            log("自动抢福袋: " + text);
-            if (GM.get("lucky_bag_notify")) {
-              try { new Notification("抖音助手", { body: "已参与福袋: " + text }); } catch (e) {}
-            }
-          }
-        });
-      }, 500);
-    }
-    if (!luckyBagRegistered) {
-      luckyBagRegistered = true;
-      DomObserver.onMutation(() => {
-        if (isLivePage() && GM.get("enable_lucky_bag")) luckyBagLockFn.run();
-      });
-    }
-    if (isLivePage() && GM.get("enable_lucky_bag")) luckyBagLockFn.run();
-  }
+  S.initLuckyBag(getConfig, DomObserver);
 
   /* =========================================================
-   *  评论区时间跳转
+   *  键盘快捷键
    * ========================================================= */
-
-  let commentTimeJumpLockFn = null, commentTimeJumpRegistered = false;
-
-  function initCommentTimeJump() {
-    if (!commentTimeJumpLockFn) {
-      const transformTime = (time) => {
-        const parts = time.split(":");
-        if (parts.length < 2 || parts.length > 3) return null;
-        const s = parseInt(parts[parts.length - 1]);
-        const m = parseInt(parts[parts.length - 2]);
-        const h = parts.length === 3 ? parseInt(parts[0]) : 0;
-        return h * 3600 + m * 60 + s;
-      };
-
-      const patterns = [/(\d{1,2}:[0-5][0-9]:[0-5][0-9])/g, /([0-5]?[0-9]:[0-5][0-9])/g];
-
-      function seekVideo(seconds) {
-        const video = document.querySelector(".basePlayerContainer video") ||
-                      document.querySelector("#douyin-live-app video") ||
-                      document.querySelector("video");
-        if (video) {
-          video.currentTime = seconds;
-          if (video.paused) video.play().catch(() => {});
-          log("评论区时间跳转: " + seconds + "s");
-        }
-      }
-
-      commentTimeJumpLockFn = new LockFunction(() => {
-        const comments = document.querySelectorAll('[data-e2e="comment-item"],.comment-item,.comment-content,.commentInfo,div[class*="comment"]');
-        comments.forEach(el => {
-          if (el.hasAttribute("data-dy-time-processed")) return;
-          el.setAttribute("data-dy-time-processed", "true");
-
-          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
-            acceptNode: (node) => patterns.some(p => p.test(node.textContent || "")) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
-          });
-          const textNodes = [];
-          let n;
-          while ((n = walker.nextNode())) textNodes.push(n);
-
-          textNodes.forEach(textNode => {
-            let text = textNode.textContent || "";
-            let hasMatch = false;
-            patterns.forEach(pattern => {
-              text = text.replace(pattern, (match) => {
-                hasMatch = true;
-                const seconds = transformTime(match);
-                if (seconds === null) return match;
-                const span = document.createElement("span");
-                span.textContent = match;
-                span.style.cssText = "color:#fe2c55;cursor:pointer;text-decoration:underline;";
-                span.title = "点击跳转到 " + match;
-                span.onclick = (e) => { e.stopPropagation(); seekVideo(seconds); };
-                return span.outerHTML;
-              });
-            });
-            if (hasMatch) {
-              const wrapper = document.createElement("span");
-              wrapper.innerHTML = text;
-              textNode.parentNode.replaceChild(wrapper, textNode);
-            }
-          });
-        });
-      }, 300);
-    }
-    if (!commentTimeJumpRegistered) {
-      commentTimeJumpRegistered = true;
-      DomObserver.onMutation(() => {
-        if (GM.get("comment_time_jump")) commentTimeJumpLockFn.run();
-      });
-    }
-    if (GM.get("comment_time_jump")) commentTimeJumpLockFn.run();
-  }
-
-  /* =========================================================
-   *  自定义背景色
-   * ========================================================= */
-
-  function applyBackgroundColors() {
-    const videoBg = GM.get("video_bg_color");
-    const commentBg = GM.get("comment_bg_color");
-
-    if (videoBg) {
-      addStyle("dylive-video-bg", `
-        .basePlayerContainer,.playerContainer,.xgplayer,[class*="player"][class*="container"]{background-color:${videoBg}!important}
-      `);
-    } else {
-      removeStyle("dylive-video-bg");
-    }
-
-    if (commentBg) {
-      addStyle("dylive-comment-bg", `
-        [class*="comment"] [class*="list"],[class*="comment"] [class*="container"],
-        .comment-container,.comment-list,[data-e2e="comment-list"]{background-color:${commentBg}!important}
-      `);
-    } else {
-      removeStyle("dylive-comment-bg");
-    }
-  }
-
-  /* =========================================================
-   *  扩展键盘快捷键系统
-   *  保留视频页快捷键和 Shift+/ 搜索，去掉 Ctrl+Shift 直播页和 Esc
-   * ========================================================= */
-
-  let keyboardHandlerBound = false;
-
-  function initExtendedKeyboard() {
-    if (keyboardHandlerBound) return;
-    keyboardHandlerBound = true;
-
-    const isIgnore = () => {
-      const el = document.activeElement?.shadowRoot?.activeElement ?? document.activeElement;
-      if (!el) return true;
-      if (["input", "textarea"].includes(el.tagName?.toLowerCase())) return true;
-      if (el.closest(".DraftEditor-editorContainer") ||
-          el.closest(".im-richtext-container") ||
-          el.closest(".comment-input-container") ||
-          el.closest(".danmakuInputContainer") ||
-          el.closest('[contenteditable="true"]')) return true;
-      return false;
-    };
-
-    document.addEventListener("keydown", (e) => {
-      if (!GM.get("shortcut_enable")) return;
-      if (isIgnore()) return;
-      const code = e.code;
-      const ctrl = e.ctrlKey, shift = e.shiftKey, alt = e.altKey, meta = e.metaKey;
-      const hasMod = ctrl || alt || meta;
-
-      // === 视频页快捷键 ===
-      if (!isLivePage() && !hasMod && GM.get("shortcut_video_enable")) {
-        // Space: 暂停/播放
-        if (code === "Space" && GM.get("sk_pause")) {
-          e.preventDefault();
-          const video = document.querySelector("video");
-          if (video) {
-            if (video.paused) video.play().catch(() => {});
-            else video.pause();
-          }
-          return;
-        }
-        // F: 全屏
-        if (code === "KeyF" && GM.get("sk_fullscreen")) {
-          e.preventDefault();
-          const video = document.querySelector("video");
-          if (video) { if (video.requestFullscreen) video.requestFullscreen(); }
-          return;
-        }
-        // L: 点赞
-        if (code === "KeyL" && GM.get("sk_like")) {
-          e.preventDefault();
-          const likeBtn = document.querySelector('[data-e2e="feed-like-icon"],.dy-like-dislike span,div[class*="like-icon"]');
-          if (likeBtn) likeBtn.click();
-          return;
-        }
-        // C: 评论
-        if (code === "KeyC" && GM.get("sk_comment")) {
-          e.preventDefault();
-          const commentBtn = document.querySelector('[data-e2e="feed-comment-icon"],.comment-icon,div[class*="comment-icon"]');
-          if (commentBtn) commentBtn.click();
-          return;
-        }
-        // S: 收藏
-        if (code === "KeyS" && GM.get("sk_collect")) {
-          e.preventDefault();
-          const collectBtn = document.querySelector('[data-e2e="feed-collect-icon"],.collect-icon,div[class*="collect"]');
-          if (collectBtn) collectBtn.click();
-          return;
-        }
-        // V: 复制链接
-        if (code === "KeyV" && GM.get("sk_copy_link")) {
-          e.preventDefault();
-          const shareBtn = document.querySelector('[data-e2e="feed-share-icon"],.share-icon,div[class*="share"]');
-          if (shareBtn) shareBtn.click();
-          return;
-        }
-        // J: 清屏
-        if (code === "KeyJ" && GM.get("sk_clear_screen")) {
-          e.preventDefault();
-          const clearBtn = document.querySelector('[class*="clear-screen"],div:has(>svg path[d*="clear"])');
-          if (clearBtn) clearBtn.click();
-          return;
-        }
-        // K: 连播
-        if (code === "KeyK" && GM.get("sk_continuous_play")) {
-          e.preventDefault();
-          const autoPlayBtn = document.querySelector('[class*="auto-play"],[class*="continuous"]');
-          if (autoPlayBtn) autoPlayBtn.click();
-          return;
-        }
-        // I: 视频信息
-        if (code === "KeyI" && GM.get("sk_video_info")) {
-          e.preventDefault();
-          const infoBtn = document.querySelector('[class*="video-info"],div[class*="info-icon"]');
-          if (infoBtn) infoBtn.click();
-          return;
-        }
-        // R: 不感兴趣
-        if (code === "KeyR" && GM.get("sk_not_interested")) {
-          e.preventDefault();
-          const disinterestBtn = document.querySelector('[class*="not-interested"],div[class*="dislike"]');
-          if (disinterestBtn) disinterestBtn.click();
-          return;
-        }
-        // G: 关注
-        if (code === "KeyG" && GM.get("sk_follow")) {
-          e.preventDefault();
-          const followBtn = document.querySelector('[data-e2e="feed-follow-btn"],.follow-btn button,button:has(span:text("关注"))');
-          if (followBtn) followBtn.click();
-          return;
-        }
-        // ArrowUp/ArrowDown: 上下页
-        if (GM.get("sk_page_up_down") && (code === "ArrowUp" || code === "ArrowDown")) {
-          e.preventDefault();
-          window.scrollBy({ top: code === "ArrowUp" ? -window.innerHeight : window.innerHeight, behavior: "smooth" });
-          return;
-        }
-        // ArrowLeft/ArrowRight: 快退/快进 5秒
-        if (GM.get("sk_fast_forward_back") && (code === "ArrowLeft" || code === "ArrowRight")) {
-          e.preventDefault();
-          const video = document.querySelector("video");
-          if (video) {
-            video.currentTime += code === "ArrowLeft" ? -5 : 5;
-          }
-          return;
-        }
-        // Y: 网页全屏
-        if (code === "KeyY" && GM.get("sk_fullscreen_page")) {
-          e.preventDefault();
-          const player = document.querySelector(".basePlayerContainer,.playerContainer");
-          if (player) {
-            if (player.classList.contains("dylive-page-fs")) {
-              player.classList.remove("dylive-page-fs");
-              removeStyle("dylive-page-fs");
-            } else {
-              player.classList.add("dylive-page-fs");
-              addStyle("dylive-page-fs", `
-                .dylive-page-fs{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;z-index:9999!important;background:#000!important}
-                .dylive-page-fs video{object-fit:contain!important;height:100%!important;width:100%!important}
-              `);
-            }
-          }
-          return;
-        }
-      }
-
-      // 视频页+Shift: 搜索
-      if (!isLivePage() && shift && code === "Slash" && !hasMod && GM.get("sk_search")) {
-        e.preventDefault();
-        const searchInput = document.querySelector('input[placeholder*="搜索"],.search-input input,#search-input');
-        if (searchInput) searchInput.focus();
-        return;
-      }
-    });
-  }
-
-  /* =========================================================
-   *  视频过滤器
-   * ========================================================= */
-
-  const VideoFilter = {
-    rules: [],
-    initRules() {
-      const raw = GM.get("video_filter_rules") || "";
-      this.rules = raw.split("\n").map(r => r.trim()).filter(r => r).map(r => {
-        try { return new RegExp(r, "i"); } catch (e) { return null; }
-      }).filter(r => r !== null);
-    },
-    shouldFilter(card) {
-      if (!GM.get("video_filter_enable")) return false;
-      const text = (card.textContent || "").toLowerCase();
-      if (GM.get("video_filter_block_ads") && (text.includes("广告") || text.includes("推广"))) return true;
-      if (GM.get("video_filter_block_live") && (text.includes("直播") || card.querySelector('[class*="live"]'))) return true;
-      if (GM.get("video_filter_block_follow") && card.querySelector('[class*="follow"]')) return true;
-      for (const re of this.rules) {
-        if (re.test(text)) return true;
-      }
-      return false;
-    },
-  };
-
-  let videoFilterLockFn = null, videoFilterRegistered = false;
-
-  function initVideoFilter() {
-    if (!videoFilterLockFn) {
-      VideoFilter.initRules();
-      videoFilterLockFn = new LockFunction(() => {
-        const cards = document.querySelectorAll('[data-e2e="feed-card"],.waterfall-item,[id^="waterfall_item"]');
-        cards.forEach(card => {
-          if (VideoFilter.shouldFilter(card)) {
-            card.style.display = "none";
-          }
-        });
-      }, 200);
-    }
-    if (!videoFilterRegistered) {
-      videoFilterRegistered = true;
-      DomObserver.onMutation(() => {
-        if (GM.get("video_filter_enable")) videoFilterLockFn.run();
-      });
-    }
-    if (GM.get("video_filter_enable")) videoFilterLockFn.run();
-  }
-
-  /* =========================================================
-   *  全屏/沉浸模式
-   * ========================================================= */
-
-  function applyFullscreenMode() {
-    const enable = GM.get("video_fullscreen_enable");
-    const id = "dylive-fullscreen-mode";
-    if (enable) {
-      addStyle(id, `
-        .dylive-immersive .douyin-feed,.dylive-immersive .search-result-page{max-width:100%!important;margin:0 auto!important}
-        .dylive-immersive [class*="sidebar"],.dylive-immersive .left-navigator,.dylive-immersive #douyin-right-container>.douyin-header,
-        .dylive-immersive [class*="searchFloating"]{display:none!important}
-        .dylive-immersive [class*="playerContainer"],.dylive-immersive .basePlayerContainer{max-height:100vh!important}
-      `);
-      document.documentElement.classList.add("dylive-immersive");
-    } else {
-      removeStyle(id);
-      document.documentElement.classList.remove("dylive-immersive");
-    }
-  }
-
-  function initDoubleClickFullscreen() {
-    if (!GM.get("video_fullscreen_dblclick")) return;
-    document.addEventListener("dblclick", (e) => {
-      if (!isVideoFeedPage()) return;
-      const video = e.target.closest("video");
-      if (!video) return;
-      e.preventDefault();
-      if (video.requestFullscreen) video.requestFullscreen().catch(() => {});
-      else if (video.webkitRequestFullscreen) video.webkitRequestFullscreen();
-    }, true);
-  }
-
-  function initHoverControls() {
-    if (!GM.get("video_fullscreen_hover_ctrl")) {
-      removeStyle("dylive-hover-controls");
-      return;
-    }
-    addStyle("dylive-hover-controls", `
-      xg-controls.xgplayer-controls,[data-e2e="feed-live"] .douyin-player-controls,
-      .player-position-box-bottom,#video-info-wrap,.playerContainer .positionBox{opacity:0!important;transition:opacity .3s!important}
-      .playerContainer:hover xg-controls,.playerContainer:hover [data-e2e="feed-live"] .douyin-player-controls,
-      .playerContainer:hover .player-position-box-bottom,.playerContainer:hover #video-info-wrap,
-      .playerContainer:hover .positionBox,.basePlayerContainer:hover xg-controls,
-      .basePlayerContainer:hover .positionBox{opacity:1!important}
-    `);
-  }
-
-  /* =========================================================
-   *  视频播放控制
-   * ========================================================= */
-
-  let playbackLockFn = null, playbackRegistered = false;
-
-  function initPlaybackControl() {
-    if (GM.get("video_disable_autoplay")) {
-      if (!playbackLockFn) {
-        playbackLockFn = new LockFunction(() => {
-          const videos = document.querySelectorAll("video[autoplay],video:not([data-dylive-processed])");
-          videos.forEach(v => {
-            v.setAttribute("data-dylive-processed", "1");
-            v.autoplay = false;
-            v.removeAttribute("autoplay");
-            if (!v.paused) v.pause();
-          });
-        }, 200);
-      }
-      if (!playbackRegistered) {
-        playbackRegistered = true;
-        DomObserver.onMutation(() => {
-          if (GM.get("video_disable_autoplay")) playbackLockFn.run();
-        });
-      }
-      playbackLockFn.run();
-    }
-    applyPlaybackSpeed();
-  }
-
-  function applyPlaybackSpeed() {
-    const speed = parseFloat(GM.get("video_speed")) || 1;
-    const videos = document.querySelectorAll("video");
-    videos.forEach(v => { v.playbackRate = speed; });
-    if (speed !== 1) {
-      addStyle("dylive-speed", `video{playbackRate:${speed}!important}`);
-    } else {
-      removeStyle("dylive-speed");
-    }
-  }
-
-  /* =========================================================
-   *  页面元素屏蔽
-   * ========================================================= */
-
-  function applyPageBlocking() {
-    // 登录弹窗
-    if (GM.get("block_login_popup")) {
-      addStyle("dylive-block-login", `
-        [class*="login-modal"],[class*="loginModal"],[class*="login-mask"],
-        div[class*="login"]:has(button[class*="login"]),.login-mask,.login-modal-wrap{display:none!important}
-      `);
-    } else {
-      removeStyle("dylive-block-login");
-    }
-
-    // 搜索框
-    if (GM.get("block_search_enable")) {
-      addStyle("dylive-block-search", `
-        .search-bar,.search-container,#search-input,[class*="searchSuggest"],.searchSuggestContainer,
-        .search-hotspot,#search-content-area .search-header{display:none!important}
-      `);
-    } else {
-      removeStyle("dylive-block-search");
-    }
-
-    // 左侧导航栏
-    const leftNavItems = {
-      block_left_home: ['span:contains("精选")', 'a[href="/"]'],
-      block_left_recommend: ['a[href*="recommend"]', 'span:contains("推荐")'],
-      block_left_follow: ['a[href*="follow"]:not([href*="live"])', 'span:contains("关注")'],
-      block_left_friend: ['a[href*="friend"]', 'span:contains("朋友")'],
-      block_left_my: ['a[href*="user"]', 'span:contains("我的")'],
-      block_left_live: ['a[href*="live"]', 'span:contains("直播")'],
-      block_left_vs: ['a[href*="vs"]', 'span:contains("放映厅")'],
-      block_left_series: ['a[href*="series"]', 'span:contains("短剧")'],
-      block_left_microgame: ['a[href*="microgame"]', 'span:contains("小游戏")'],
-      block_left_ai_search: ['a[href*="ai"]', 'span:contains("AI")'],
-    };
-
-    let leftCss = "";
-    Object.entries(leftNavItems).forEach(([key, selectors]) => {
-      if (GM.get(key)) {
-        selectors.forEach(s => { leftCss += `.left-navigator a[href]:has(${s}),.left-navigator li:has(${s}),`; });
-      }
-    });
-    if (leftCss) {
-      addStyle("dylive-block-left-nav", leftCss.replace(/,$/, "{display:none!important}"));
-    } else {
-      removeStyle("dylive-block-left-nav");
-    }
-
-    // 顶部导航栏
-    const topNavItems = {
-      block_top_client: ['span[title*="客户端"]', 'span:contains("下载客户端")'],
-      block_top_diamond: ['span[title*="钻石"]', 'span:contains("充钻石")'],
-      block_top_quick: ['span[title*="快捷"]', 'span:contains("快捷访问")'],
-      block_top_notify: ['span[title*="通知"]', '.notify-icon'],
-      block_top_msg: ['span[title*="私信"]', '.message-icon'],
-      block_top_submit: ['span[title*="投稿"]', 'span:contains("投稿")'],
-      block_top_wallpaper: ['span[title*="壁纸"]', 'span:contains("壁纸")'],
-    };
-
-    let topCss = "";
-    Object.entries(topNavItems).forEach(([key, selectors]) => {
-      if (GM.get(key)) {
-        selectors.forEach(s => { topCss += `#douyin-header ${s},#douyin-header [class*="right"]:has(${s}),`; });
-      }
-    });
-    if (topCss) {
-      addStyle("dylive-block-top-nav", topCss.replace(/,$/, "{display:none!important}"));
-    } else {
-      removeStyle("dylive-block-top-nav");
-    }
-  }
-
-  /* =========================================================
-   *  手机模式
-   * ========================================================= */
-
-  function applyMobileMode() {
-    const id = "dylive-mobile-mode";
-    if (GM.get("mobile_mode_enable")) {
-      addStyle(id, `
-        @media screen and (min-width:0px){body{max-width:420px!important;margin:0 auto!important}}
-        .dylive-mobile [class*="sidebar"],.dylive-mobile .left-navigator{display:none!important}
-        .dylive-mobile [class*="player"] video{height:auto!important;width:100%!important}
-      `);
-      document.documentElement.classList.add("dylive-mobile");
-    } else {
-      removeStyle(id);
-      document.documentElement.classList.remove("dylive-mobile");
-    }
-  }
-
-  /* =========================================================
-   *  设置切换入口
-   * ========================================================= */
-
-  function applySetting(key, value) {
-    switch (key) {
-      case "clarity":
-        setQuality(value);
-        break;
-      case "video_speed":
-        applyPlaybackSpeed();
-        break;
-      case "filter_block_gift_msg": case "filter_block_lucky_bag":
-      case "filter_block_emoji": case "filter_block_room_message":
-      case "filter_custom_rules":
-        MessageFilter.parseRules();
-        break;
-      case "enable_lucky_bag": case "lucky_bag_notify":
-        initLuckyBag();
-        break;
-      case "block_message_broadcast": case "block_bottom_area": case "block_vip_seats":
-      case "block_user_level_icon": case "block_user_vip_icon": case "block_user_fans_icon":
-      case "block_chatroom": case "block_gift_effects": case "block_yellow_car":
-      case "block_exhibition_tooltip": case "block_danmaku": case "block_gifts_container":
-        applyCssBlock(key, value);
-        break;
-      case "video_filter_enable": case "video_filter_block_ads":
-      case "video_filter_block_live": case "video_filter_block_follow":
-      case "video_filter_rules":
-        initVideoFilter();
-        break;
-      case "video_fullscreen_enable":
-        applyFullscreenMode();
-        break;
-      case "video_fullscreen_hover_ctrl":
-        initHoverControls();
-        break;
-      case "video_disable_autoplay":
-        initPlaybackControl();
-        break;
-      case "mobile_mode_enable":
-        applyMobileMode();
-        break;
-      case "comment_time_jump":
-        initCommentTimeJump();
-        break;
-      case "video_bg_color": case "comment_bg_color":
-        applyBackgroundColors();
-        break;
-      case "block_login_popup": case "block_search_enable":
-      case "block_left_home": case "block_left_recommend": case "block_left_follow":
-      case "block_left_friend": case "block_left_my": case "block_left_live":
-      case "block_left_vs": case "block_left_series": case "block_left_microgame":
-      case "block_left_ai_search": case "block_top_client": case "block_top_diamond":
-      case "block_top_quick": case "block_top_notify": case "block_top_msg":
-      case "block_top_submit": case "block_top_wallpaper":
-        applyPageBlocking();
-        break;
-    }
-  }
-
-  function applyAllSettings() {
-    applyAllCssBlocks();
-    setQuality(GM.get("clarity"));
-    MessageFilter.parseRules();
-    initLuckyBag();
-    applyFullscreenMode();
-    applyPlaybackSpeed();
-    applyPageBlocking();
-    applyMobileMode();
-    applyBackgroundColors();
-    initCommentTimeJump();
-    initVideoFilter();
-    initPlaybackControl();
-  }
-
-  /* =========================================================
-   *  chrome.runtime.onMessage 监听（与 popup 通信）
-   * ========================================================= */
-
-  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-    if (msg.type === 'getSettings') {
-      const settings = {};
-      Object.keys(DEFAULTS).forEach(k => {
-        settings[k] = GM.get(k);
-      });
-      sendResponse(settings);
-      return true;
-    }
-
-    if (msg.type === 'updateSetting') {
-      const { key, value } = msg;
-      GM.set(key, value);
-      applySetting(key, value);
-      sendResponse({ success: true });
-      return true;
-    }
-
-    if (msg.type === 'toggleAll') {
-      const boolKeys = Object.keys(DEFAULTS).filter(k => typeof DEFAULTS[k] === 'boolean');
-      boolKeys.forEach(k => {
-        GM.set(k, msg.value);
-      });
-      applyAllSettings();
-      sendResponse({ success: true });
-      return true;
-    }
-
-    if (msg.type === 'resetSettings') {
-      Object.keys(DEFAULTS).forEach(k => {
-        GM.set(k, DEFAULTS[k]);
-      });
-      applyAllSettings();
-      sendResponse({ success: true });
-      return true;
-    }
-
-    return false;
-  });
+  S.initKeyboardShortcuts(getConfig);
 
   /* =========================================================
    *  初始化
    * ========================================================= */
-
-  function init() {
-    if (!isDouyinPage()) return;
-
-    MessageFilter.parseRules();
-    tryWebpackHook();
-    tryDecoderHook();
-    initExtendedKeyboard();
-    initDoubleClickFullscreen();
-    initHoverControls();
-
-    applyAllSettings();
-
-    watchRouteChange(() => {
-      log("路由切换，重新初始化");
-      setTimeout(applyAllSettings, 500);
-    });
-  }
-
-  // 先初始化 StorageBridge，再执行业务逻辑
-  onReady(() => {
-    StorageBridge.init(() => {
-      init();
+  S.onReady(function() {
+    StorageBridge.init(function() {
+      log('Extension 初始化完成');
+      updateCSS();
+      updatePageBlocking();
+      updateVideoFeatures();
+      MessageFilter.parseRules(getConfig);
     });
   });
+
+  // ── 路由变化时重新应用 CSS 和消息拦截 ──
+  S.watchRouteChange(function() {
+    log('路由切换，重新初始化');
+    setTimeout(function() {
+      updateCSS();
+      updatePageBlocking();
+      updateVideoFeatures();
+      MessageFilter.parseRules(getConfig);
+      if (window.__DYLIVE_SHARED__ && window.__DYLIVE_SHARED__.WebpackHook) {
+        window.__DYLIVE_SHARED__.WebpackHook.init(MessageFilter, getConfig);
+      }
+    }, 500);
+  });
+
+  log('Extension Content Script 已加载');
 })();
