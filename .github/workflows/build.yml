@@ -1,0 +1,77 @@
+name: Build & Verify
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'src/**'
+      - 'vendor/**'
+      - 'build.js'
+      - 'package.json'
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build
+        run: node build.js
+
+      - name: Syntax Check — dist/inject.js
+        run: node --check dist/inject.js
+
+      - name: Syntax Check — extension/content.js
+        run: node --check extension/content.js
+
+      - name: Syntax Check — extension/popup.js
+        run: node --check extension/popup.js
+
+      - name: Syntax Check — extension/resource-sniffer.js
+        run: node --check extension/resource-sniffer.js
+
+      - name: Verify Build Artifacts
+        shell: pwsh
+        run: |
+          $files = @(
+            'dist/inject.js',
+            'extension/content.js',
+            'extension/popup.js',
+            'extension/resource-sniffer.js'
+          )
+          $allOk = $true
+          foreach ($f in $files) {
+            if (-not (Test-Path $f)) {
+              Write-Error "Missing: $f"
+              $allOk = $false
+            } else {
+              $size = (Get-Item $f).Length
+              if ($size -lt 1024) {
+                Write-Error "Too small ($size bytes): $f"
+                $allOk = $false
+              } else {
+                Write-Host "OK: $f ($size bytes)"
+              }
+            }
+          }
+          if (-not $allOk) { exit 1 }
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-output
+          path: |
+            dist/inject.js
+            extension/content.js
+            extension/popup.js
+            extension/resource-sniffer.js

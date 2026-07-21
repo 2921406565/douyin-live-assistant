@@ -1,5 +1,5 @@
-// douyin-live-assistant - preload.js v3.0.0
-// 第三阶段：菜单桥接 + 配置导入导出 + 原有 API 保留
+// douyin-live-assistant - preload.js v3.0.1
+// 第四阶段：模块化重构 + 资源嗅探 API
 const { contextBridge, ipcRenderer } = require('electron');
 
 const PREFIX = 'dylive-lite';
@@ -156,5 +156,28 @@ contextBridge.exposeInMainWorld('__DYLIVE_API__', {
           reject(err);
         });
     });
+  },
+
+  // ====== 资源嗅探 API ======
+  /**
+   * getSniffedResources(filter) — 获取当前页面嗅探到的资源列表
+   * filter: { type: 'video'|'image'|'audio'|'document'|undefined }
+   */
+  async getSniffedResources(filter) {
+    return await ipcRenderer.invoke('get-sniffed-resources', filter);
+  },
+
+  /**
+   * clearSniffedResources() — 清空资源列表
+   */
+  async clearSniffedResources() {
+    return await ipcRenderer.invoke('clear-sniffed-resources');
+  },
+
+  /**
+   * showResourcePanel(resources) — 通知显示资源面板
+   */
+  showResourcePanel(resources) {
+    ipcRenderer.send('show-resource-panel', resources);
   },
 });

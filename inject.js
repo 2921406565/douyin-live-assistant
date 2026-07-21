@@ -122,7 +122,26 @@
     }
     return document.querySelectorAll(sel);
   };
-  DOMUtils.closest = function(el, sel) { return el && el.closest ? el.closest(sel) : null; };
+  DOMUtils.closest = function(el, sel) {
+    if (!el || !sel || !el.closest) return null;
+
+    var containsMatch = sel.match(/:contains\((["'])(.+?)\1\)/);
+    if (containsMatch) {
+      var cleanSel = sel.replace(/:contains\((["']).+?\1\)/g, '');
+      var searchText = containsMatch[2];
+      var target = el.closest(cleanSel);
+      if (target && target.textContent && target.textContent.indexOf(searchText) !== -1) {
+        return target;
+      }
+      return null;
+    }
+
+    try {
+      return el.closest(sel);
+    } catch(e) {
+      return null;
+    }
+  };
   DOMUtils.matches = function(el, sel) { return el && el.matches ? el.matches(sel) : false; };
   DOMUtils.remove = function(el) { if (el && el.remove) el.remove(); };
   DOMUtils.prepend = function(parent, child) { if (parent && parent.prepend) parent.prepend(child); };
@@ -171,7 +190,7 @@
       } else {
         var listener = function(e) {
           if (selector) {
-            var target = e.target.closest(selector);
+            var target = DOMUtils.closest(e.target, selector);
             if (target) callback(e, target);
           } else {
             callback(e);
@@ -880,6 +899,63 @@
   window.GM_setValues = _gm_setValues;
   window.GM_unregisterMenuCommand = _gm_unregisterMenuCommand;
   window.GM_xmlhttpRequest = _gm_xmlhttpRequest;
+
+  // ============================================================
+  // __dylive_switchRoom - 直播间切换函数（main.js 调用）
+  // ============================================================
+  window.__dylive_switchRoom = function() {
+    var selectors = [
+      '[class*="switch-room"]',
+      '[class*="changeRoom"]',
+      '[data-e2e="switch-room"]',
+      '[class*="switch"] button',
+    ];
+    for (var i = 0; i < selectors.length; i++) {
+      try {
+        var btn = document.querySelector(selectors[i]);
+        if (btn) {
+          btn.click();
+          console.log('[dylive] switchRoom 成功:', selectors[i]);
+          return true;
+        }
+      } catch(e) {}
+    }
+    try {
+      var buttons = document.querySelectorAll('button');
+      for (var j = 0; j < buttons.length; j++) {
+        var btn = buttons[j];
+        if (btn.textContent && (btn.textContent.includes('换一个') || btn.textContent.includes('切换'))) {
+          btn.click();
+          console.log('[dylive] switchRoom 成功 (text match)');
+          return true;
+        }
+      }
+    } catch(e) {}
+    console.log('[dylive] switchRoom: 未找到切换按钮');
+    return false;
+  };
+
+  // ============================================================
+  // 资源嗅探 API 暴露（供 preload.js 调用）
+  // ============================================================
+  window.__dylive_getSniffedResources = function(filter) {
+    if (window.ResourceSniffer && typeof window.ResourceSniffer.getResources === 'function') {
+      var resources = window.ResourceSniffer.getResources();
+      if (filter && filter.type) {
+        resources = resources.filter(function(r) { return r.type === filter.type; });
+      }
+      return resources.map(function(r) {
+        return { url: r.url, type: r.type, filename: r.filename, size: r.size, timestamp: r.timestamp };
+      });
+    }
+    return [];
+  };
+
+  window.__dylive_clearSniffedResources = function() {
+    if (window.ResourceSniffer && typeof window.ResourceSniffer.clear === 'function') {
+      window.ResourceSniffer.clear();
+    }
+  };
 
 (function (_whitesev_domutils, _whitesev_pops, _whitesev_utils, qmsg) {
   "use strict";
@@ -11031,8 +11107,11 @@
         domUtils.on(
           document,
           "click",
-          'div[data-e2e="video-share-container"] div[data-inuser="false"] button:contains("复制链接")',
+          'div[data-e2e="video-share-container"] div[data-inuser="false"] button',
           (event, selectorTarget) => {
+            if (!selectorTarget.textContent || !selectorTarget.textContent.includes("复制链接")) {
+              return;
+            }
             domUtils.preventEvent(event);
             const $click = selectorTarget;
             const rectFiber = utils$1.getReactInstance($click.parentElement)?.reactFiber;
@@ -16223,44 +16302,47 @@
 
     var CLEAN_CSS_ID = 'dylive-clean-mode-css';
     function applyCleanCSS() {
-      var css = [
-        /* 左侧导航栏 */
-        '.left-navigator a[href="/"]',
-        '.left-navigator a[href*="recommend"]',
-        '.left-navigator a[href*="follow"]:not([href*="live"])',
-        '.left-navigator a[href*="friend"]',
-        '.left-navigator a[href*="user"]',
-        '.left-navigator a[href*="live"]',
-        '.left-navigator a[href*="vs"]',
-        '.left-navigator a[href*="series"]',
-        '.left-navigator a[href*="microgame"]',
-        '.left-navigator a[href*="ai"]',
-        '.left-navigator li:has(>a[href="/"])',
-        '.left-navigator li:has(>a[href*="recommend"])',
-        '.left-navigator li:has(>a[href*="follow"]:not([href*="live"]))',
-        '.left-navigator li:has(>a[href*="friend"])',
-        '.left-navigator li:has(>a[href*="user"])',
-        '.left-navigator li:has(>a[href*="live"])',
-        '.left-navigator li:has(>a[href*="vs"])',
-        '.left-navigator li:has(>a[href*="series"])',
-        '.left-navigator li:has(>a[href*="microgame"])',
-        '.left-navigator li:has(>a[href*="ai"])',
-        /* 顶部导航栏 */
-        '#douyin-header span[title*="客户端"]',
-        '#douyin-header span[title*="钻石"]',
-        '#douyin-header span[title*="快捷"]',
-        '#douyin-header .notify-icon',
-        '#douyin-header .message-icon',
-        '#douyin-header span[title*="投稿"]',
-        '#douyin-header span[title*="壁纸"]',
-        '#douyin-header pace-island[id^="island"] > div[class]:not([data-click]):has(div[data-e2e="something-button"])',
-        /* 搜索框 */
-        '.search-bar,.search-container,#search-input,[class*="searchSuggest"],.searchSuggestContainer,.search-hotspot,#search-content-area .search-header',
-        /* 登录弹窗 */
-        '[class*="login-modal"],[class*="loginModal"],[class*="login-mask"],.login-mask,.login-modal-wrap',
-        /* 右侧广告/推荐 */
-        '#douyin-right-container pace-island[id^="island"] > div[class]:has(div[data-e2e="something-button"])',
-      ].join(',') + '{display:none!important}';
+      var shared = window.__DYLIVE_SHARED__ || {};
+      var config = shared.CONFIG || {};
+      var selectors = config.CLEAN_MODE_SELECTORS || [];
+
+      if (selectors.length === 0) {
+        selectors = [
+          '.left-navigator a[href="/"]',
+          '.left-navigator a[href*="recommend"]',
+          '.left-navigator a[href*="follow"]:not([href*="live"])',
+          '.left-navigator a[href*="friend"]',
+          '.left-navigator a[href*="user"]',
+          '.left-navigator a[href*="live"]',
+          '.left-navigator a[href*="vs"]',
+          '.left-navigator a[href*="series"]',
+          '.left-navigator a[href*="microgame"]',
+          '.left-navigator a[href*="ai"]',
+          '.left-navigator li:has(>a[href="/"])',
+          '.left-navigator li:has(>a[href*="recommend"])',
+          '.left-navigator li:has(>a[href*="follow"]:not([href*="live"]))',
+          '.left-navigator li:has(>a[href*="friend"])',
+          '.left-navigator li:has(>a[href*="user"])',
+          '.left-navigator li:has(>a[href*="live"])',
+          '.left-navigator li:has(>a[href*="vs"])',
+          '.left-navigator li:has(>a[href*="series"])',
+          '.left-navigator li:has(>a[href*="microgame"])',
+          '.left-navigator li:has(>a[href*="ai"])',
+          '#douyin-header span[title*="客户端"]',
+          '#douyin-header span[title*="钻石"]',
+          '#douyin-header span[title*="快捷"]',
+          '#douyin-header .notify-icon',
+          '#douyin-header .message-icon',
+          '#douyin-header span[title*="投稿"]',
+          '#douyin-header span[title*="壁纸"]',
+          '#douyin-header pace-island[id^="island"] > div[class]:not([data-click]):has(div[data-e2e="something-button"])',
+          '.search-bar,.search-container,#search-input,[class*="searchSuggest"],.searchSuggestContainer,.search-hotspot,#search-content-area .search-header',
+          '[class*="login-modal"],[class*="loginModal"],[class*="login-mask"],.login-mask,.login-modal-wrap',
+          '#douyin-right-container pace-island[id^="island"] > div[class]:has(div[data-e2e="something-button"])',
+        ];
+      }
+
+      var css = selectors.join(',') + '{display:none!important}';
 
       var s = document.getElementById(CLEAN_CSS_ID);
       if (!s) {
@@ -17869,16 +17951,85 @@
     onReady(function() { bootObs.observe(document.documentElement, { childList: true, subtree: true }); });
 
     /* ---- Electron 菜单桥接：同步抢福袋开关状态 ---- */
-    if (window.__DYLIVE_API__ && window.__DYLIVE_API__.onMenuToggle) {
-      // 页面加载时同步初始状态到菜单
+    function initMenuBridge() {
+      if (!window.__DYLIVE_API__ || !window.__DYLIVE_API__.onMenuToggle) {
+        setTimeout(initMenuBridge, 500);
+        return;
+      }
+
+      function toggleBlockCSS(key, cssRule, enabled) {
+        var styleId = 'dylive-block-' + key;
+        var existing = document.getElementById(styleId);
+        if (enabled) {
+          if (!existing) {
+            var style = document.createElement('style');
+            style.id = styleId;
+            style.textContent = cssRule;
+            (document.head || document.documentElement).appendChild(style);
+            console.log('[dylive] 应用屏蔽样式:', key);
+          }
+        } else {
+          if (existing) {
+            existing.remove();
+            console.log('[dylive] 移除屏蔽样式:', key);
+          }
+        }
+      }
+
       try {
         var initLuckyBag = LB_GM.get("enable_lucky_bag");
-        window.__DYLIVE_API__.syncSettingsToMenu({ enable_lucky_bag: initLuckyBag });
+        var allSettings = {
+          enable_lucky_bag: initLuckyBag,
+          lucky_bag_notify: LB_GM.get("lucky_bag_notify", false),
+          filter_enable: LB_GM.get("filter_enable", false),
+          filter_block_gift_msg: LB_GM.get("filter_block_gift_msg", false),
+          filter_block_lucky_bag: LB_GM.get("filter_block_lucky_bag", false),
+          filter_block_emoji: LB_GM.get("filter_block_emoji", false),
+          filter_block_room_message: LB_GM.get("filter_block_room_message", false),
+          shortcut_enable: Panel.getValue("hookKeyboard", true),
+          shortcut_video_enable: Panel.getValue("shortcut_video_enable", true),
+          shortcut_live_enable: Panel.getValue("shortcut_live_enable", true),
+          video_filter_enable: Panel.getValue("shieldVideo-exec-network-enable", false),
+          video_filter_block_ads: Panel.getValue("video_filter_block_ads", true),
+          video_filter_block_live: Panel.getValue("video_filter_block_live", false),
+          video_filter_block_follow: Panel.getValue("video_filter_block_follow", true),
+          video_fullscreen_enable: Panel.getValue("video_fullscreen_enable", true),
+          video_fullscreen_dblclick: Panel.getValue("video_fullscreen_dblclick", true),
+          video_fullscreen_hover_ctrl: Panel.getValue("video_fullscreen_hover_ctrl", true),
+          video_disable_autoplay: Panel.getValue("video_disable_autoplay", false),
+          mobile_mode_enable: Panel.getValue("mobileMode", false),
+          comment_time_jump: Panel.getValue("dy-video-commentTimeJump", false),
+        };
+        window.__DYLIVE_API__.syncSettingsToMenu(allSettings);
       } catch(e) {}
 
-      // 监听菜单 toggle 事件，实时生效
       window.__DYLIVE_API__.onMenuToggle(function(data) {
-        if (data && data.key === 'enable_lucky_bag') {
+        if (!data || !data.key) return;
+
+        var MENU_KEY_MAP = {
+          'enable_lucky_bag': { storage: 'LB_GM', key: 'enable_lucky_bag' },
+          'lucky_bag_notify': { storage: 'LB_GM', key: 'lucky_bag_notify' },
+          'filter_enable': { storage: 'LB_GM', key: 'filter_enable' },
+          'filter_block_gift_msg': { storage: 'LB_GM', key: 'filter_block_gift_msg' },
+          'filter_block_lucky_bag': { storage: 'LB_GM', key: 'filter_block_lucky_bag' },
+          'filter_block_emoji': { storage: 'LB_GM', key: 'filter_block_emoji' },
+          'filter_block_room_message': { storage: 'LB_GM', key: 'filter_block_room_message' },
+          'shortcut_enable': { storage: 'Panel', key: 'hookKeyboard' },
+          'shortcut_video_enable': { storage: 'Panel', key: 'shortcut_video_enable' },
+          'shortcut_live_enable': { storage: 'Panel', key: 'shortcut_live_enable' },
+          'mobile_mode_enable': { storage: 'Panel', key: 'mobileMode' },
+          'video_filter_enable': { storage: 'Panel', key: 'shieldVideo-exec-network-enable' },
+          'video_filter_block_ads': { storage: 'Panel', key: 'video_filter_block_ads' },
+          'video_filter_block_live': { storage: 'Panel', key: 'video_filter_block_live' },
+          'video_filter_block_follow': { storage: 'Panel', key: 'video_filter_block_follow' },
+          'video_fullscreen_enable': { storage: 'Panel', key: 'video_fullscreen_enable' },
+          'video_fullscreen_dblclick': { storage: 'Panel', key: 'video_fullscreen_dblclick' },
+          'video_fullscreen_hover_ctrl': { storage: 'Panel', key: 'video_fullscreen_hover_ctrl' },
+          'video_disable_autoplay': { storage: 'Panel', key: 'video_disable_autoplay' },
+          'comment_time_jump': { storage: 'Panel', key: 'dy-video-commentTimeJump' },
+        };
+
+        if (data.key === 'enable_lucky_bag') {
           var value = !!data.value;
           LB_GM.set("enable_lucky_bag", value);
           lbLog('菜单切换 抢福袋:', value ? '开启' : '关闭');
@@ -17888,8 +18039,204 @@
             stopLuckyBag();
           }
         }
+
+        var mapping = MENU_KEY_MAP[data.key];
+        if (mapping) {
+          if (mapping.storage === 'LB_GM') {
+            LB_GM.set(mapping.key, !!data.value);
+            console.log('[dylive] 菜单切换 LB_GM:', mapping.key, data.value);
+          } else if (mapping.storage === 'Panel') {
+            Panel.setValue(mapping.key, !!data.value);
+            console.log('[dylive] 菜单切换 Panel:', mapping.key, data.value);
+          }
+          return;
+        }
+
+        if (data.key.indexOf('block_') === 0) {
+          var blockValue = !!data.value;
+          var blockKey = data.key;
+          console.log('[dylive] 菜单切换:', blockKey, blockValue ? '开启屏蔽' : '关闭屏蔽');
+
+          var shared = window.__DYLIVE_SHARED__ || {};
+          var cssBlocks = shared.CssBlocks || {};
+          var cssBlockMap = shared.CSS_BLOCK_MAP || {};
+          var config = shared.CONFIG || {};
+
+          if (cssBlockMap[blockKey]) {
+            var blockName = cssBlockMap[blockKey];
+            var cssRule = cssBlocks[blockName];
+            if (cssRule) {
+              toggleBlockCSS(blockKey, cssRule, blockValue);
+              return;
+            }
+          }
+
+          if (blockKey.indexOf('block_left_') === 0) {
+            var leftType = blockKey.replace('block_left_', '');
+            var selectorMap = {
+              'home': 'a[href="/"], li:has(>a[href="/"])',
+              'recommend': 'a[href*="recommend"], li:has(>a[href*="recommend"])',
+              'follow': 'a[href*="follow"]:not([href*="live"]), li:has(>a[href*="follow"]:not([href*="live"]))',
+              'friend': 'a[href*="friend"], li:has(>a[href*="friend"])',
+              'my': 'a[href*="user"], li:has(>a[href*="user"])',
+              'live': 'a[href*="live"], li:has(>a[href*="live"])',
+              'vs': 'a[href*="vs"], li:has(>a[href*="vs"])',
+              'series': 'a[href*="series"], li:has(>a[href*="series"])',
+              'microgame': 'a[href*="microgame"], li:has(>a[href*="microgame"])',
+              'ai_search': 'a[href*="ai"], li:has(>a[href*="ai"])',
+            };
+            var selector = selectorMap[leftType];
+            if (selector) {
+              toggleBlockCSS(blockKey, '.left-navigator ' + selector + '{display:none!important}', blockValue);
+              return;
+            }
+          }
+
+          if (blockKey.indexOf('block_top_') === 0) {
+            var topType = blockKey.replace('block_top_', '');
+            var topSelectorMap = {
+              'client': 'span[title*="客户端"]',
+              'diamond': 'span[title*="钻石"]',
+              'quick': 'span[title*="快捷"]',
+              'notify': '.notify-icon',
+              'msg': '.message-icon',
+              'submit': 'span[title*="投稿"]',
+              'wallpaper': 'span[title*="壁纸"]',
+            };
+            var topSelector = topSelectorMap[topType];
+            if (topSelector) {
+              toggleBlockCSS(blockKey, '#douyin-header ' + topSelector + '{display:none!important}', blockValue);
+              return;
+            }
+          }
+
+          if (blockKey === 'block_search_enable') {
+            var searchCSS = '.search-bar,.search-container,#search-input,[class*="searchSuggest"],.searchSuggestContainer,.search-hotspot,#search-content-area .search-header{display:none!important}';
+            toggleBlockCSS(blockKey, searchCSS, blockValue);
+            return;
+          }
+
+          if (blockKey === 'block_login_popup') {
+            var loginCSS = '[class*="login-modal"],[class*="loginModal"],[class*="login-mask"],.login-mask,.login-modal-wrap{display:none!important}';
+            toggleBlockCSS(blockKey, loginCSS, blockValue);
+            return;
+          }
+        }
+      });
+
+      window.__DYLIVE_API__.onMenuAction(function(data) {
+        if (!data || !data.key) return;
+
+        if (data.key === 'open_resource_panel') {
+          console.log('[dylive] 菜单动作 打开资源下载面板');
+          if (window.ResourcePanel && typeof window.ResourcePanel.toggle === 'function') {
+            window.ResourcePanel.toggle();
+          }
+        }
+
+        if (data.key === 'export_config') {
+          console.log('[dylive] 菜单动作 导出配置');
+          try {
+            var allSettings = {};
+            var allKeys = ['enable_lucky_bag', 'lucky_bag_notify', 'filter_enable', 'filter_block_gift_msg', 'filter_block_lucky_bag', 'filter_block_emoji', 'filter_block_room_message', 'shortcut_enable', 'shortcut_video_enable', 'shortcut_live_enable', 'video_filter_enable', 'video_filter_block_ads', 'video_filter_block_live', 'video_filter_block_follow', 'video_fullscreen_enable', 'video_fullscreen_dblclick', 'video_fullscreen_hover_ctrl', 'video_disable_autoplay', 'mobile_mode_enable', 'comment_time_jump'];
+            for (var i = 0; i < allKeys.length; i++) {
+              allSettings[allKeys[i]] = Panel.getValue(allKeys[i], false);
+            }
+            window.__DYLIVE_API__.exportConfig(allSettings).then(function(result) {
+              if (result && result.canceled) {
+                console.log('[dylive] 导出配置已取消');
+              } else if (result && result.success) {
+                console.log('[dylive] 导出配置成功:', result.filePath);
+              } else if (result && result.error) {
+                console.error('[dylive] 导出配置失败:', result.error);
+              }
+            }).catch(function(e) {
+              console.error('[dylive] 导出配置异常:', e.message);
+            });
+          } catch(e) {
+            console.error('[dylive] 导出配置失败:', e.message);
+          }
+        }
+
+        if (data.key === 'import_config') {
+          console.log('[dylive] 菜单动作 导入配置');
+          window.__DYLIVE_API__.importConfigFromFile().then(function(result) {
+            if (result && !result.canceled) {
+              for (var key in result) {
+                Panel.setValue(key, result[key]);
+              }
+              console.log('[dylive] 配置导入成功');
+            }
+          }).catch(function(e) {
+            console.error('[dylive] 导入配置失败:', e.message);
+          });
+        }
+      });
+
+      var blockObserverEnabled = true;
+      var blockObserver = new MutationObserver(function(mutations) {
+        if (!blockObserverEnabled) return;
+        for (var i = 0; i < mutations.length; i++) {
+          var addedNodes = mutations[i].addedNodes;
+          for (var j = 0; j < addedNodes.length; j++) {
+            var node = addedNodes[j];
+            if (node.nodeType !== 1) continue;
+            checkAndBlockElement(node);
+          }
+        }
+      });
+
+      function checkAndBlockElement(node) {
+        if (node.matches && node.matches('[class*="login-modal"],[class*="loginModal"],[class*="login-mask"],.login-mask,.login-modal-wrap')) {
+          node.style.display = 'none!important';
+          node.style.visibility = 'hidden!important';
+        }
+
+        if (node.matches && node.matches('.search-bar,.search-container,#search-input,[class*="searchSuggest"]')) {
+          var searchStyle = document.getElementById('dylive-block-block_search_enable');
+          if (searchStyle) {
+            node.style.display = 'none!important';
+          }
+        }
+
+        if (node.matches && node.matches('.left-navigator a')) {
+          var href = node.getAttribute('href') || '';
+          var leftBlockKeys = ['home', 'recommend', 'follow', 'friend', 'user', 'live', 'vs', 'series', 'microgame', 'ai'];
+          for (var k = 0; k < leftBlockKeys.length; k++) {
+            var key = leftBlockKeys[k];
+            var selector = key === 'home' ? '/' : key === 'ai' ? 'ai' : key;
+            if (href.indexOf(selector) !== -1) {
+              var styleId = 'dylive-block-block_left_' + key;
+              if (document.getElementById(styleId)) {
+                node.style.display = 'none!important';
+              }
+            }
+          }
+        }
+
+        if (node.matches && node.matches('#douyin-header span,#douyin-header .notify-icon,#douyin-header .message-icon')) {
+          var title = node.getAttribute('title') || '';
+          var topBlockMap = {
+            '客户端': 'block_top_client',
+            '钻石': 'block_top_diamond',
+            '快捷': 'block_top_quick',
+            '投稿': 'block_top_submit',
+            '壁纸': 'block_top_wallpaper',
+          };
+          for (var topKey in topBlockMap) {
+            if (title.indexOf(topKey) !== -1 && document.getElementById('dylive-block-' + topBlockMap[topKey])) {
+              node.style.display = 'none!important';
+            }
+          }
+        }
+      }
+
+      onReady(function() {
+        blockObserver.observe(document.documentElement, { childList: true, subtree: true });
       });
     }
+
+    initMenuBridge();
   })(DOMUtils, pops, Utils, Qmsg);
 
 })();

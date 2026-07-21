@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/30166120/README.md)
 # 抖音直播助手 (Douyin Live Assistant)
 
 基于 Electron 的抖音全站浏览增强工具，集成直播净化、自动抢福袋、资源嗅探下载等功能。

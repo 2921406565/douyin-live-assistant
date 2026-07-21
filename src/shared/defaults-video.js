@@ -1,0 +1,40 @@
+// douyin-live-assistant - 视频浏览默认配置
+window.__DYLIVE_SHARED__ = window.__DYLIVE_SHARED__ || {};
+
+window.__DYLIVE_SHARED__.VIDEO_DEFAULTS = {
+  video_filter_enable: false,
+  video_filter_rules: "",
+  video_filter_block_ads: true,
+  video_filter_block_live: false,
+  video_filter_block_follow: true,
+  video_fullscreen_enable: true,
+  video_fullscreen_dblclick: true,
+  video_fullscreen_hover_ctrl: true,
+  video_disable_autoplay: false,
+  video_speed: "1",
+  mobile_mode_enable: false,
+  comment_time_jump: false,
+  video_bg_color: "",
+  comment_bg_color: "",
+
+  // ── 页面屏蔽 ──
+  block_search_enable: false,
+  block_login_popup: true,
+  block_left_home: false,
+  block_left_recommend: false,
+  block_left_follow: false,
+  block_left_friend: false,
+  block_left_my: false,
+  block_left_live: false,
+  block_left_vs: false,
+  block_left_series: false,
+  block_left_microgame: false,
+  block_left_ai_search: false,
+  block_top_client: true,
+  block_top_diamond: true,
+  block_top_quick: false,
+  block_top_notify: false,
+  block_top_msg: false,
+  block_top_submit: false,
+  block_top_wallpaper: false,
+};
